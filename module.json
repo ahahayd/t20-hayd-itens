@@ -1,7 +1,7 @@
 {
   "id": "t20-hayd-itens",
   "title": "T20 Hayd Itens Superiores e Mágicos",
-  "description": "<p>Automação completa de melhorias, encantos e materiais especiais do Tormenta20 (Livro Básico, Ameaças, Heróis e Deuses de Arton). Substitui a aba de aprimoramentos do sistema por uma aba sem limite de slots, com ajuste automático de preço, suporte a homebrews, editor de efeitos para o Mestre, materiais especiais destacados e automação da Injeção Alquímica.</p>",
+  "description": "Automatiza melhorias, encantos e materiais especiais dos itens do Tormenta20, com preço calculado na hora.",
   "version": "0.5.0",
   "compatibility": {
     "minimum": "13",

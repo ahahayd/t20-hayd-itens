@@ -355,12 +355,28 @@ export async function definirCapacidade(arma, valor) {
  * que o chat mostra. Sem munição o ataque sai mesmo assim: quem decide é a
  * mesa.
  */
+/**
+ * Com a automação desligada quem consome é o sistema, e ele quebra
+ * (_getUsageUpdates lê .system de undefined) quando o alvo de consumo
+ * aponta para uma munição que não está mais na ficha. Nesse caso o ataque
+ * sai sem consumir, com um aviso, como no disparo sem munição.
+ */
+async function semAlvoQuebrado(arma, original, args) {
+  const consumo = arma.system?.consume;
+  const quebrado = consumo?.type === "ammo" && consumo.target && !arma.actor.items.get(consumo.target);
+  if (!quebrado) return original(...args);
+  ui.notifications?.warn(`${arma.name}: a munição escolhida não está mais no inventário. O ataque sai sem gastar munição; escolha outra na arma.`);
+  consumo.type = "";
+  try { return await original(...args); }
+  finally { if (consumo.type === "") consumo.type = "ammo"; }
+}
+
 export async function aoUsarItem(original, ...args) {
   if (this.type !== "arma" || !this.actor) return original(...args);
   if (!usaMunicao(this)) {
     // Automação desligada: a arma não leva mais os efeitos da munição.
     if (temCopias(this)) await sincronizarEfeitos(this).catch(() => {});
-    return original(...args);
+    return semAlvoQuebrado(this, original, args);
   }
 
   let s = situacao(this);
