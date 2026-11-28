@@ -410,7 +410,9 @@ label.hayd-carga-linha { cursor: pointer; }
 .t20a-chat-npc .hayd-municao-aviso { color: #ff7a6e; }
 
 /* Itens não identificados: faixa na ficha e cartão da tentativa no chat. */
+/* A ficha é uma coluna flexível: sem flex: none, a faixa estica para ocupar a sobra. */
 .t20i-identificar-faixa {
+  flex: none !important; height: auto !important; min-height: 0 !important; align-self: stretch;
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   margin: 6px 0; padding: 5px 8px; border-radius: 6px;
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
