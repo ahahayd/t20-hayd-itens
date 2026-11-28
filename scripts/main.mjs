@@ -18,6 +18,8 @@ import { opcoesMenuVeneno } from "./veneno.mjs";
 import { registrarEnvoltorios } from "./rolagem.mjs";
 import * as municao from "./municao.mjs";
 import * as badges from "./badges.mjs";
+import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta } from "./identificacao.mjs";
+import { itemDeMenu } from "./versao.mjs";
 import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
 
 Hooks.once("init", () => {
@@ -197,6 +199,12 @@ Hooks.on("renderItemSheetT20", (app, html) => {
     console.error(`${MODULO} | Falha ao renderizar a aba`, err));
 });
 
+/* Item não identificado: o jogador não vê aprimoramentos nem efeitos. */
+Hooks.on("renderItemSheetT20", (app, html) => {
+  try { aoRenderizarFichaItemOculta(app, html); }
+  catch (err) { console.error(`${MODULO} | Falha ao esconder o item não identificado`, err); }
+});
+
 /* Linha da munição embaixo das armas, na ficha do personagem. */
 Hooks.on("renderActorSheet", (app, html) => {
   try { municao.aoRenderizarFichaAtor(app, html); }
@@ -230,6 +238,8 @@ Hooks.on("tormenta20.getItemToggleContextOptions", (item, menuItems) => {
   catch (err) { console.error(`${MODULO} | Falha no menu de contexto`, err); }
   try { opcoesMenuVeneno(item, menuItems); }
   catch (err) { console.error(`${MODULO} | Falha no menu de veneno`, err); }
+  try { opcoesMenuIdentificacao(item, menuItems, itemDeMenu); }
+  catch (err) { console.error(`${MODULO} | Falha no menu de identificação`, err); }
 });
 
 /* Botões nos cartões do chat (ataque da arma e mensagens do módulo). */

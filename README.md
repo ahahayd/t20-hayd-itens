@@ -48,6 +48,12 @@ Os materiais especiais aparecem destacados visualmente na aba. Cada material tem
 
 O Mestre pode criar melhorias e encantos personalizados pelo editor de efeitos incluído, que ficam disponíveis na aba como qualquer aprimoramento oficial. O editor também ajusta as entradas oficiais. Entradas com automação avançada (escolha de poder ou magia, efeito oferecido no chat, rolagem extra) são marcadas com uma engrenagem, e essa automação é preservada ao salvar.
 
+### Itens não identificados
+
+Com o botão direito num item da ficha, o Mestre escolhe **Tornar não identificado**. O item ganha um nome genérico ("Arma não identificada", "Poção não identificada"...) e uma descrição para os jogadores, e eles deixam de ver melhorias, encantos, badges e efeitos do item. O item continua funcionando normalmente.
+
+Para revelar, o Mestre usa **Identificar** no mesmo menu. O jogador dono do item também pode **tentar identificar** com Misticismo ou Religião, contra a CD escolhida pelo Mestre: 20 para itens mágicos menores, 25 para médios e 30 para maiores (Tormenta20, p. 121). No sucesso, o nome e a descrição originais voltam e o chat avisa.
+
 ## Detalhes adicionais
 
 - A aba nativa de aprimoramentos do sistema é substituída apenas visualmente — os dados do item continuam no formato padrão do Tormenta20.

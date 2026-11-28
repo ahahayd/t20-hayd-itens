@@ -20,6 +20,7 @@ import {
   alternarEntrada, definirAlvos, definirVariante, nomesParaEscolha, registroPorId, MAX_FRENETICA
 } from "./efeitos.mjs";
 import { abrirGerenciadorHomebrew } from "./homebrew.mjs";
+import { ocultoParaMim } from "./identificacao.mjs";
 import { carregarAlquimico, descarregarAlquimico, carregarInjetora, descarregarInjetora } from "./alquimica.mjs";
 import {
   carregarConjuradora, descartarConjuradora, dispararConjuradora,
@@ -292,7 +293,7 @@ async function montarContexto(app, item) {
 
 export async function aoRenderizarFichaItem(app, html) {
   const item = app.item ?? app.document;
-  if (!item || !itemElegivel(item)) return;
+  if (!item || !itemElegivel(item) || ocultoParaMim(item)) return;
 
   const $html = html instanceof jQuery ? html : $(html);
 

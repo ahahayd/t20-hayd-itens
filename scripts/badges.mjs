@@ -10,6 +10,7 @@
 
 import { MODULO, obterEntrada, beneficioDaVariante, varianteInicial, VARIANTES } from "./catalogo.mjs";
 import { dadosDoItem, calcularPreco, ehMagico } from "./efeitos.mjs";
+import { ocultoParaMim } from "./identificacao.mjs";
 import { esc } from "./mensagens.mjs";
 
 /**
@@ -77,6 +78,8 @@ function materialResumo(reg, item) {
  * que Atroz substitua o bônus de Cruel. Na lista ela aparece riscada.
  */
 export function resumoDoItem(item) {
+  // Item não identificado: o jogador não vê material, melhorias nem encantos.
+  if (ocultoParaMim(item)) return null;
   const d = dadosDoItem(item);
   const magico = ehMagico(item);
   if (!d.melhorias.length && !d.encantos.length && !d.materiais.length && !magico) return null;
