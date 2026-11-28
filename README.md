@@ -52,7 +52,7 @@ O Mestre pode criar melhorias e encantos personalizados pelo editor de efeitos i
 
 Com o botão direito num item da ficha, o Mestre escolhe **Tornar não identificado**. O item ganha um nome genérico ("Arma não identificada", "Poção não identificada"...) e uma descrição para os jogadores, e eles deixam de ver melhorias, encantos, badges e efeitos do item. O item continua funcionando normalmente.
 
-Para revelar, o Mestre usa **Identificar** no mesmo menu. O jogador dono do item também pode **tentar identificar** com Misticismo ou Religião, contra a CD escolhida pelo Mestre: 20 para itens mágicos menores, 25 para médios e 30 para maiores (Tormenta20, p. 121). No sucesso, o nome e a descrição originais voltam e o chat avisa.
+Para revelar, o Mestre usa **Tornar identificado** no mesmo menu ou na faixa que aparece no topo da ficha do item. O jogador dono do item pode clicar em **Tentar identificar** na ficha: escolhe a perícia (Misticismo vem marcada; Religião para itens divinos) e o resultado vai para o chat. Só o Mestre vê a CD (20 para itens mágicos menores, 25 para médios, 30 para maiores; Tormenta20, p. 121) e se o teste passou, e é ele quem decide identificar, com o botão no próprio cartão. Ao identificar, o nome e a descrição originais voltam e o chat avisa.
 
 ## Detalhes adicionais
 

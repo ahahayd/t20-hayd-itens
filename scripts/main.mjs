@@ -18,7 +18,7 @@ import { opcoesMenuVeneno } from "./veneno.mjs";
 import { registrarEnvoltorios } from "./rolagem.mjs";
 import * as municao from "./municao.mjs";
 import * as badges from "./badges.mjs";
-import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta } from "./identificacao.mjs";
+import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
 import { itemDeMenu } from "./versao.mjs";
 import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
 
@@ -246,6 +246,12 @@ Hooks.on("tormenta20.getItemToggleContextOptions", (item, menuItems) => {
 Hooks.on("renderChatMessageHTML", (mensagem, html) => {
   try { aoRenderizarMensagem(mensagem, html); }
   catch (err) { console.error(`${MODULO} | Falha no cartão de chat`, err); }
+});
+
+/* Tentativa de identificar um item: o Mestre vê a CD e o botão para identificar. */
+Hooks.on("renderChatMessageHTML", (mensagem, html) => {
+  try { aoRenderizarMensagemIdentificacao(mensagem, html); }
+  catch (err) { console.error(`${MODULO} | Falha no cartão de identificação`, err); }
 });
 
 /* Disparo da Conjuradora: a janela de uso abre já configurada. */
