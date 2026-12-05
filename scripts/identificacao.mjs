@@ -280,7 +280,7 @@ export function aoRenderizarFichaItemOculta(app, html) {
   raiz.querySelectorAll(".sheet-header ul.summary li").forEach((li) => {
     li.textContent = li.textContent.split("—")[0].trim();
   });
-  raiz.querySelectorAll(".item-properties").forEach((el) => el.remove());
+  raiz.querySelectorAll(".item-properties .properties-list").forEach((el) => el.remove());
   raiz.querySelectorAll('[name="system.preco"], [name="system.source"], [name^="system.armadura."]')
     .forEach((el) => el.closest(".form-group")?.remove());
 }
