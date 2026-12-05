@@ -276,4 +276,11 @@ export function aoRenderizarFichaItemOculta(app, html) {
   }
   // Campos de aprimoramento que ficam na aba Detalhes.
   raiz.querySelectorAll('[name^="system.upgrades."]').forEach((el) => el.closest(".form-group")?.remove());
+  // Números que entregam o item: Defesa e penalidade (num anel, o bônus é o efeito), preço e livro de origem.
+  raiz.querySelectorAll(".sheet-header ul.summary li").forEach((li) => {
+    li.textContent = li.textContent.split("—")[0].trim();
+  });
+  raiz.querySelectorAll(".item-properties").forEach((el) => el.remove());
+  raiz.querySelectorAll('[name="system.preco"], [name="system.source"], [name^="system.armadura."]')
+    .forEach((el) => el.closest(".form-group")?.remove());
 }
