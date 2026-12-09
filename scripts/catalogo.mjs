@@ -536,8 +536,10 @@ export const ENCANTOS = {
 
   "venenosa": { nome: "Venenosa", tipo: "encanto", cats: ["arma", "municao"], fonte: "T20 p.336",
     beneficio: "1×/rodada, 2 PM: se acertar, a vítima fica envenenada (1d12 PV/rodada por 3 rodadas)",
-    efeitos: [{ condicao: "envenenado", custo: "2",
-      desc: "Aplique se o ataque acertar (perde 1d12 PV por rodada, 3 rodadas)" }] },
+    // A condição e o 1d12 por rodada vêm do botão "Envenenar" que o gmtools
+    // põe no cartão do ataque (conta as rodadas e rola no início do turno).
+    efeitos: [{ custo: "2",
+      desc: "Se o ataque acertar, use o botão Envenenar do cartão (perde 1d12 PV por rodada, 3 rodadas)" }] },
 
   /* ---------------- Armas — Heróis de Arton ---------------- */
   "alvorada": { nome: "Alvorada", tipo: "encanto", cats: ["arma", "municao"], fonte: "HA p.256",

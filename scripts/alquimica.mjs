@@ -36,6 +36,7 @@ const CONFIGS = {
     especial: "alquimica",
     verboUso: "Injetar",
     sufixoUso: "injeção",
+    semMira: true,
     // Munição também recebe (T20 p.178): as doses vão no pacote e são
     // injetadas pelo cartão do ataque da arma que o disparou.
     aceita: item => item.type === "arma" || ehMunicao(item),
@@ -187,6 +188,7 @@ export async function usarDose(item, chave, indice) {
     const dadosTemp = foundry.utils.deepClone(dose);
     dadosTemp.name = `${dose.name} (${cfg.sufixoUso})`;
     foundry.utils.setProperty(dadosTemp, `flags.${MODULO}.doseTemporaria`, true);
+    if (cfg.semMira) foundry.utils.setProperty(dadosTemp, `flags.${MODULO}.semMira`, true);
     // v14: doses guardadas no v13 trazem efeitos no formato antigo.
     if (ehV14() && Array.isArray(dadosTemp.effects)) dadosTemp.effects = dadosTemp.effects.map(efeitoV14);
     [temp] = await ator.createEmbeddedDocuments("Item", [dadosTemp]);

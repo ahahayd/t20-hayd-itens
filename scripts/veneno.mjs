@@ -282,6 +282,7 @@ export async function usarVeneno(item) {
     const dados = foundry.utils.deepClone(veneno.dose);
     dados.name = `${veneno.dose.name} (veneno na arma)`;
     foundry.utils.setProperty(dados, `flags.${MODULO}.doseTemporaria`, true);
+    foundry.utils.setProperty(dados, `flags.${MODULO}.semMira`, true);
     const res = dados.system.resistencia ??= {};
     res.atributo = veneno.atributo;
     res.bonus = veneno.bonus;
