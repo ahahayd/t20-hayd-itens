@@ -21,6 +21,7 @@ import {
 } from "./efeitos.mjs";
 import { abrirGerenciadorHomebrew } from "./homebrew.mjs";
 import { ocultoParaMim } from "./identificacao.mjs";
+import { avisoDaAba } from "./escudo-arma.mjs";
 import { carregarAlquimico, descarregarAlquimico, carregarInjetora, descarregarInjetora } from "./alquimica.mjs";
 import {
   carregarConjuradora, descartarConjuradora, dispararConjuradora,
@@ -316,8 +317,15 @@ export async function aoRenderizarFichaItem(app, html) {
    * app.render(): o render completo da ficha reconstrói todas as abas do
    * sistema e recria os editores de texto ricos da Descrição — o que
    * custava centenas de milissegundos a cada melhoria adicionada. */
-  app._haydAtualizar = () => desenharAba(app, item, $aba, $html);
-  await desenharAba(app, item, $aba, $html);
+  // Arma do escudo: os aprimoramentos moram no escudo; a aba só avisa.
+  const avisoEscudo = avisoDaAba(item);
+  if (avisoEscudo) {
+    $aba.html(`<div class="hayd-itens-aba">${avisoEscudo}</div>`);
+    app._haydAtualizar = () => {};
+  } else {
+    app._haydAtualizar = () => desenharAba(app, item, $aba, $html);
+    await desenharAba(app, item, $aba, $html);
+  }
 
   /* A aba é injetada DEPOIS do bind das tabs do Foundry: no re-render,
    * o controlador não encontra "hayd-itens" e volta para a aba inicial.

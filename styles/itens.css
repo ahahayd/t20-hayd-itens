@@ -436,3 +436,12 @@ label.hayd-carga-linha { cursor: pointer; }
 .t20i-identificar-estado.falha { border-color: color-mix(in srgb, #b03a2e 55%, transparent); }
 .t20i-identificar-estado.falha i { color: #b03a2e; }
 .t20i-identificar-botao { width: 100%; margin: 0; }
+
+/* Arma do escudo: a aba "Melhorias & Encantos" só aponta para o escudo. */
+.t20i-aviso-escudo {
+  margin: 8px 0; padding: 6px 10px; border-radius: 6px; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-left: 3px solid var(--t20a-cor-destaque, #d9822b);
+  background: color-mix(in srgb, var(--t20a-cor-destaque, #d9822b) 10%, transparent);
+}
+.t20i-aviso-escudo i { margin-right: 4px; }

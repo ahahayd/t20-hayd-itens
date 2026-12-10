@@ -19,6 +19,7 @@ import { registrarEnvoltorios } from "./rolagem.mjs";
 import * as municao from "./municao.mjs";
 import * as badges from "./badges.mjs";
 import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
+import * as escudoArma from "./escudo-arma.mjs";
 import { itemDeMenu } from "./versao.mjs";
 import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
 
@@ -28,6 +29,7 @@ Hooks.once("init", () => {
   registrarHomebrew();
   registrarEditor();
   municao.registrarConfiguracao();
+  escudoArma.registrarConfiguracao();
 
   // Versão dos dados gravados no mundo (migração do v14, ver migrar()).
   game.settings.register(MODULO, "versaoDados", {
@@ -85,6 +87,10 @@ Hooks.once("ready", () => {
   if (mod) mod.api = api;
   globalThis.t20HaydItens = api;
   console.log(`${MODULO} | Pronto. API em game.modules.get("${MODULO}").api`);
+
+  // Escudos que já estavam nas fichas ganham a arma vinculada (Mestre).
+  escudoArma.criarArmasQueFaltam().catch(err =>
+    console.error(`${MODULO} | Falha ao criar as armas dos escudos`, err));
 
   // v14: refaz os efeitos no formato do Tormenta20 1.6 (migrar(), abaixo).
   if (ehV14() && game.user === game.users.activeGM) {
@@ -240,7 +246,26 @@ Hooks.on("tormenta20.getItemToggleContextOptions", (item, menuItems) => {
   catch (err) { console.error(`${MODULO} | Falha no menu de veneno`, err); }
   try { opcoesMenuIdentificacao(item, menuItems, itemDeMenu); }
   catch (err) { console.error(`${MODULO} | Falha no menu de identificação`, err); }
+  try { escudoArma.opcoesMenu(item, menuItems, itemDeMenu); }
+  catch (err) { console.error(`${MODULO} | Falha no menu do escudo`, err); }
 });
+
+/* Ataque com o escudo: a arma vinculada acompanha o escudo. */
+Hooks.on("createItem", (item, options, userId) => {
+  try { escudoArma.aoCriarItem(item, options, userId); }
+  catch (err) { console.error(`${MODULO} | Falha ao criar a arma do escudo`, err); }
+});
+Hooks.on("updateItem", (item, mudou, options, userId) => {
+  try { escudoArma.aoAtualizarItem(item, mudou, options, userId); }
+  catch (err) { console.error(`${MODULO} | Falha ao atualizar a arma do escudo`, err); }
+});
+Hooks.on("deleteItem", (item, options, userId) => {
+  try { escudoArma.aoApagarItem(item, options, userId); }
+  catch (err) { console.error(`${MODULO} | Falha ao apagar a arma do escudo`, err); }
+});
+Hooks.on("createActiveEffect", (efeito, options, userId) => escudoArma.aoMudarEfeito(efeito, userId, options));
+Hooks.on("updateActiveEffect", (efeito, _mudou, options, userId) => escudoArma.aoMudarEfeito(efeito, userId, options));
+Hooks.on("deleteActiveEffect", (efeito, options, userId) => escudoArma.aoMudarEfeito(efeito, userId, options));
 
 /* Botões nos cartões do chat (ataque da arma e mensagens do módulo). */
 Hooks.on("renderChatMessageHTML", (mensagem, html) => {

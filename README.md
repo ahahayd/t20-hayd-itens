@@ -44,6 +44,12 @@ Os materiais especiais aparecem destacados visualmente na aba. Cada material tem
 - **Anátema, Cantante, Corrosiva, Cuidadora e Gárgula:** os efeitos que atingem o alvo ou os aliados aparecem como botões de aplicar no cartão do chat.
 - **Pena de Kraken e Assassina:** o crítico aumenta o dano da arma, e o Ataque Furtivo rola d8 e pode rolar de novo os resultados 1.
 
+### Atacar com o escudo
+
+Quando um escudo entra numa ficha de personagem, aparece junto o ataque com ele ("Escudo leve (Arma)" ou "Escudo pesado (Arma)", Tormenta20, p. 152). Os dois ficam ligados: o ataque é equipado e desequipado com o escudo, troca de nome com ele e some quando o escudo sai da ficha. O ataque não pesa nem ocupa espaço.
+
+As melhorias e encantos que valem no ataque, como Espinhoso, Esmagador e Balístico, ficam no escudo e são aplicados sozinhos quando você ataca com ele. Se o ataque for apagado, o escudo continua na ficha. Para trazê-lo de volta, clique com o botão direito no escudo e escolha **Criar ataque com o escudo**. O Mestre pode desligar essa função nas configurações do módulo.
+
 ### Homebrews
 
 O Mestre pode criar melhorias e encantos personalizados pelo editor de efeitos incluído, que ficam disponíveis na aba como qualquer aprimoramento oficial. O editor também ajusta as entradas oficiais. Entradas com automação avançada (escolha de poder ou magia, efeito oferecido no chat, rolagem extra) são marcadas com uma engrenagem, e essa automação é preservada ao salvar.
