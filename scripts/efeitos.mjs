@@ -444,6 +444,13 @@ async function aplicarEfeitos(item, { criarItem = [], apagarItem = [], criarAtor
     criarItem = criarItem.map(efeitoV14);
     criarAtor = criarAtor.map(efeitoV14);
   }
+  // Item não identificado: efeito novo nasce com nome genérico (o
+  // verdadeiro é refeito do catálogo ao identificar).
+  if (item.flags?.[MODULO]?.naoIdentificado) {
+    const oculto = (e) => ({ ...e, name: "Efeito desconhecido", description: "" });
+    criarItem = criarItem.map(oculto);
+    criarAtor = criarAtor.map(oculto);
+  }
 
   if (apagarItem.length || criarItem.length) {
     tarefas.push((async () => {
@@ -741,6 +748,98 @@ export async function adicionarMaterial(item, key, custoManual = null) {
   await item.update(payload, { render: false });
   await aplicarEfeitos(item, { criarItem: doItem, criarAtor: doAtor });
   return id;
+}
+
+/**
+ * Monta, SEM gravar nada, os dados de um item já com as entradas dadas:
+ * flags, preço e os Efeitos Ativos do próprio item, com as mesmas regras de
+ * adicionarEntrada/adicionarMaterial (substituição, preço base, Lancinante).
+ * Serve para criar muitos itens aprimorados de uma vez — o estoque de um
+ * vendedor, um tesouro sorteado — num único createEmbeddedDocuments, em vez
+ * de várias idas ao banco por item.
+ *
+ * Os efeitos "de ator" (v13) não entram: o hook createItem os cria quando o
+ * item entra na ficha, como em qualquer item arrastado para ela.
+ *
+ * @param {object} dados  dados crus do item base (toObject()); não é alterado
+ * @param {Array<{key:string, tipo?:"material", pericia?:string}>} entradas
+ * @param {object} [opcoes]
+ * @param {number} [opcoes.precoFinal]  preço total desejado; o preço base é
+ *   acertado para que base + aprimoramentos dê este valor
+ * @param {Actor}  [opcoes.ator]  ficha onde o item vai entrar (sugestões de
+ *   poder/magia e origem dos efeitos)
+ * @returns {object} dados do item prontos; crie com `{ keepId: true }`
+ */
+export function montarDadosAprimorados(dados, entradas, { precoFinal = null, ator = null } = {}) {
+  const data = foundry.utils.deepClone(dados);
+  data._id ??= foundry.utils.randomID();
+  const item = new CONFIG.Item.documentClass(data, ator ? { parent: ator } : {});
+  const d = dadosDoItem(item);
+  const listas = clonarListas(d);
+  /** id da entrada → efeitos do item dela (some quando a entrada é suprimida) */
+  const efeitos = new Map();
+  /** entradas que o item já tinha e ficaram suprimidas (Cruel sob Atroz) */
+  const suprimidas = new Set();
+
+  for (const e of entradas) {
+    if (e.tipo === "material") {
+      const def = obterMateriais()[e.key];
+      if (!def) continue;
+      const variante = varianteInicial(def, item);
+      const id = foundry.utils.randomID(8);
+      listas.materiais.push({ id, key: e.key, custo: precoDaVariante(def, variante), variante });
+      efeitos.set(id, montarEfeitosDaEntrada(item, e.key, { ...def, tipo: "material" }, id, { variante, estado: {} }).doItem);
+      continue;
+    }
+    const def = obterEntrada(e.key);
+    if (!def) continue;
+    const lista = def.tipo === "melhoria" ? "melhorias" : "encantos";
+    const id = foundry.utils.randomID(8);
+    const suprimidaPor = quemSubstituiEm([...listas.melhorias, ...listas.encantos], e.key);
+    const registro = { id, key: e.key };
+    if (e.pericia) registro.pericia = e.pericia;
+    if (suprimidaPor) registro.suprimidaPor = suprimidaPor.id;
+    sugerirAlvos(item, registro);
+    listas[lista].push(registro);
+    if (def.substitui?.length) {
+      for (const nomeLista of ["melhorias", "encantos"]) {
+        for (const outra of listas[nomeLista]) {
+          if (outra.id === id || outra.suprimidaPor || !def.substitui.includes(outra.key)) continue;
+          outra.suprimidaPor = id;
+          efeitos.delete(outra.id);
+          suprimidas.add(outra.id);
+        }
+      }
+    }
+    if (!suprimidaPor) efeitos.set(id, montarEfeitosDaEntrada(item, e.key, def, id, opcoesDoRegistro(item, lista, registro, d.estado)).doItem);
+  }
+
+  const dNovo = { ...d, ...listas, precoBase: d.precoBase ?? precoBaseInicial(item) };
+  let precoForcado = null;
+  if (precoFinal !== null && precoFinal !== undefined) {
+    const pedido = Number(precoFinal) || 0;
+    const p = calcularPrecoDados(item, { ...dNovo, precoBase: 0 });
+    const custo = p.melhorias + p.encantos + p.materiais;
+    dNovo.precoBase = Math.max(0, pedido - custo);
+    // Pedido abaixo do custo dos aprimoramentos: o item fica com o preço
+    // pedido (base 0). Mexer nos aprimoramentos depois recalcula o preço.
+    if (pedido < custo) precoForcado = Math.max(0, pedido);
+  }
+
+  data.flags ??= {};
+  data.flags[MODULO] = { ...(data.flags[MODULO] ?? {}), ...listas, precoBase: dNovo.precoBase };
+  data.system ??= {};
+  data.system.preco = precoForcado ?? calcularPrecoDados(item, dNovo).total;
+  for (const [caminho, valor] of Object.entries(marcadorLancinante(item, dNovo) ?? {})) {
+    foundry.utils.setProperty(data, caminho, valor);
+  }
+  let novos = [...efeitos.values()].flat();
+  if (ehV14()) novos = novos.map(efeitoV14);
+  // Efeitos que o item já tinha das entradas agora suprimidas saem (senão
+  // Cruel +1 e Atroz +2 somariam), como em adicionarEntrada.
+  const antigos = (data.effects ?? []).filter(ef => !suprimidas.has(ef.flags?.[MODULO]?.entradaId));
+  data.effects = [...antigos, ...novos];
+  return data;
 }
 
 /** Remove uma entrada (melhoria/encanto/material) e seus efeitos. */

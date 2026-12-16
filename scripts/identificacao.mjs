@@ -3,9 +3,13 @@
  *
  * O Mestre usa "Tornar não identificado" no menu de contexto do item: o nome
  * vira um generico ("Arma não identificada", "Poção não identificada"...) e
- * a descrição vira a descrição para não identificados. O original fica
- * guardado na flag `naoIdentificado`, e os jogadores deixam de ver melhorias,
- * encantos, badges e efeitos do item. O item continua funcionando.
+ * a descrição vira a descrição para não identificados. O nome, a descrição
+ * e os nomes dos efeitos originais vão para um depósito do Mestre (um
+ * compêndio de mundo sem acesso para jogadores); no item fica só a flag
+ * `naoIdentificado` com { ref, categoria, cd }. Os efeitos passam a se chamar
+ * "Efeito desconhecido" e continuam funcionando. Itens escondidos no formato
+ * antigo (nome e descrição na própria flag) seguem funcionando e migram ao
+ * identificar.
  *
  * Para identificar: o Mestre usa "Tornar identificado" (menu ou faixa na
  * ficha do item). Quem tem o item pode "Tentar identificar": escolhe a
@@ -72,6 +76,68 @@ function nomeGenerico(item) {
   return NOMES_GENERICOS[chaveDoNomeGenerico({ tipo: item.type, tipoEquip: item.system?.tipo, nome: item.name })];
 }
 
+/* ------------------------------------------------------------------ */
+/* Depósito do Mestre                                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Todo documento de mundo (JournalEntry, settings, flags, mensagens) vai
+ * inteiro para todos os clientes na conexão. Um compêndio de mundo não: o
+ * cliente recebe só o índice, e com acesso NENHUM para jogadores ele nem
+ * aparece na barra lateral. É o lugar mais reservado que o Foundry oferece.
+ */
+export const EFEITO_OCULTO = "Efeito desconhecido";
+const PACOTE = "hayd-itens-deposito";
+const ID_PACOTE = `world.${PACOTE}`;
+
+async function documentoDoDeposito({ criar = false } = {}) {
+  if (!game.user.isGM) return null;
+  let pack = game.packs.get(ID_PACOTE);
+  if (!pack && criar) {
+    const Compendio = foundry.documents?.collections?.CompendiumCollection ?? globalThis.CompendiumCollection;
+    pack = await Compendio.createCompendium({
+      type: "JournalEntry", name: PACOTE, label: "Hayd Itens: depósito do Mestre",
+      ownership: { PLAYER: "NONE", TRUSTED: "NONE", ASSISTANT: "OWNER" }
+    });
+  }
+  if (!pack) return null;
+  if (pack.locked) await pack.configure({ locked: false });
+  let doc = (await pack.getDocuments())[0];
+  if (!doc && criar) {
+    doc = await CONFIG.JournalEntry.documentClass.create({ name: "Itens não identificados" }, { pack: ID_PACOTE });
+  }
+  return doc ?? null;
+}
+
+/** Dados verdadeiros de um item escondido (só o Mestre consegue ler). */
+export async function lerOriginal(guardado) {
+  if (!guardado) return null;
+  if (guardado.nome !== undefined) return guardado; // formato antigo
+  if (!guardado.ref) return null;
+  const doc = await documentoDoDeposito();
+  return doc?.getFlag(MODULO, `itens.${guardado.ref}`) ?? null;
+}
+
+/** Efeitos no ator vindos deste item (v13 os cria no ator). */
+function efeitosDoItemNoAtor(item) {
+  const ator = item.actor;
+  if (!ator) return [];
+  return [...ator.effects].filter((e) => e.flags?.[MODULO]?.itemId === item.id || (e.origin && e.origin === item.uuid));
+}
+
+function mapaDeEfeitos(efeitos) {
+  const mapa = {};
+  for (const e of efeitos) mapa[e.id] = { name: e.name, description: e.description ?? "" };
+  return mapa;
+}
+
+async function renomearEfeitos(dono, mapa) {
+  const updates = Object.entries(mapa)
+    .filter(([id]) => dono.effects.has(id))
+    .map(([_id, dados]) => ({ _id, ...dados }));
+  if (updates.length) await dono.updateEmbeddedDocuments("ActiveEffect", updates, { render: false });
+}
+
 export async function tornarNaoIdentificado(item) {
   const generico = nomeGenerico(item);
   const descricaoAtual = item.system?.description?.unidentified || DESCRICAO_PADRAO;
@@ -100,29 +166,60 @@ export async function tornarNaoIdentificado(item) {
     rejectClose: false
   }).catch(() => null);
   if (!resposta) return;
+
+  const deposito = await documentoDoDeposito({ criar: true }).catch((err) => { console.error(err); return null; });
+  if (!deposito) return ui.notifications.error("Não foi possível criar o depósito do Mestre; o item não foi escondido.");
+
+  const noAtor = efeitosDoItemNoAtor(item);
+  const ref = foundry.utils.randomID();
+  await deposito.update({
+    [`flags.${MODULO}.itens.${ref}`]: {
+      nome: item.name,
+      descricao: item.system?.description?.value ?? "",
+      efeitos: mapaDeEfeitos(item.effects),
+      efeitosAtor: mapaDeEfeitos(noAtor)
+    }
+  });
   await item.update({
     name: resposta.nome,
     "system.description.value": resposta.descricao,
     [`flags.${MODULO}.${FLAG_NAO_IDENTIFICADO}`]: {
-      nome: item.name,
-      descricao: item.system?.description?.value ?? "",
+      ref,
       categoria: resposta.categoria,
       cd: cdDaCategoria(resposta.categoria)
     }
   });
+  const oculto = { name: EFEITO_OCULTO, description: "" };
+  await renomearEfeitos(item, Object.fromEntries([...item.effects].map((e) => [e.id, oculto])));
+  if (item.actor) await renomearEfeitos(item.actor, Object.fromEntries(noAtor.map((e) => [e.id, oculto])));
 }
 
 export async function identificar(item, { aviso = true } = {}) {
   const guardado = item.getFlag(MODULO, FLAG_NAO_IDENTIFICADO);
-  if (!guardado) return;
+  if (!guardado || !game.user.isGM) return;
+  const original = await lerOriginal(guardado);
+  if (!original) {
+    return ui.notifications.error(`Não achei no depósito do Mestre os dados verdadeiros de ${item.name}.`);
+  }
   await item.update({
-    name: guardado.nome,
-    "system.description.value": guardado.descricao,
+    name: original.nome,
+    "system.description.value": original.descricao,
     [`flags.${MODULO}.-=${FLAG_NAO_IDENTIFICADO}`]: null
   });
+  await renomearEfeitos(item, original.efeitos ?? {});
+  if (item.actor) await renomearEfeitos(item.actor, original.efeitosAtor ?? {});
+  // Efeitos do módulo criados enquanto o item estava escondido nasceram com
+  // o nome genérico: refaz a partir do catálogo.
+  const sobrou = (e) => e.name === EFEITO_OCULTO && e.flags?.[MODULO]?.entradaId;
+  if ([...item.effects].some(sobrou) || efeitosDoItemNoAtor(item).some(sobrou)) {
+    const { reconstruirItem } = await import("./efeitos.mjs");
+    await reconstruirItem(item);
+  }
+  // A entrada do depósito fica: cópias do item (arrastado para outra ficha)
+  // compartilham a mesma ref.
   if (aviso) {
     await ChatMessage.create({
-      content: `<p><i class="fa-solid fa-wand-sparkles"></i> <strong>${esc(guardado.nome)}</strong> foi identificado.</p>`,
+      content: `<p><i class="fa-solid fa-wand-sparkles"></i> <strong>${esc(original.nome)}</strong> foi identificado.</p>`,
       speaker: ChatMessage.getSpeaker({ actor: item.actor })
     });
   }
@@ -172,14 +269,21 @@ export async function tentarIdentificar(item) {
   if (!guardado || !ator?.isOwner) return;
   const pericia = await escolherPericia(ator);
   if (!pericia) return;
-  const resultado = await ator.rollPericia(pericia, { event: new MouseEvent("click"), message: true });
+  // message: false devolve só a Roll; ela vai anexada ao cartão do módulo,
+  // numa mensagem só.
+  const resultado = await ator.rollPericia(pericia, { event: new MouseEvent("click"), message: false });
   const total = totalDaRolagem(resultado);
   if (total === null) return;
-  return ChatMessage.create({
-    content: `<p><i class="fa-solid fa-magnifying-glass"></i> ${esc(ator.name)} tentou identificar ${esc(item.name)} com ${esc(rotuloDaPericia(pericia))}: ${total}.</p>`,
+  const rolagem = resultado instanceof Roll ? resultado : (resultado?.rolls?.[0] ?? null);
+  const dados = {
+    content: "",
     speaker: ChatMessage.getSpeaker({ actor: ator }),
+    flavor: `Identificar: ${esc(rotuloDaPericia(pericia))}`,
+    rolls: rolagem ? [rolagem] : [],
     flags: { [MODULO]: { [FLAG_TENTATIVA]: { itemUuid: item.uuid, total, pericia } } }
-  });
+  };
+  ChatMessage.applyRollMode?.(dados, game.settings.get("core", "rollMode"));
+  return ChatMessage.create(dados);
 }
 
 /**
@@ -215,7 +319,10 @@ export function aoRenderizarMensagemIdentificacao(mensagem, html) {
     rodape = `<div class="t20i-identificar-estado"><i class="fa-solid fa-hourglass-half"></i> O Mestre decide se o item é identificado.</div>`;
   }
   bloco.innerHTML = linha + rodape;
-  conteudo.replaceChildren(bloco);
+  // Com a rolagem anexada, o Foundry desenha os dados no conteúdo: o cartão
+  // vai por cima. Mensagens antigas (sem rolagem) trocam o texto.
+  if (mensagem.rolls?.length) conteudo.prepend(bloco);
+  else conteudo.replaceChildren(bloco);
   bloco.querySelector(".t20i-identificar-botao")?.addEventListener("click", async (ev) => {
     ev.preventDefault();
     ev.currentTarget.disabled = true;
@@ -248,11 +355,28 @@ function faixaNaFicha(raiz, item) {
   if (!gm && !item.actor?.isOwner) return;
   const faixa = document.createElement("div");
   faixa.className = "t20i-identificar-faixa";
+  const guardado = item.getFlag(MODULO, FLAG_NAO_IDENTIFICADO);
+  // O Mestre vê o nome e a descrição verdadeiros aqui (os campos da ficha
+  // mostram o que os jogadores veem, e editá-los muda só isso).
   faixa.innerHTML = gm
-    ? `<span><i class="fa-solid fa-eye-slash"></i> Não identificado para os jogadores (CD ${Number(item.getFlag(MODULO, FLAG_NAO_IDENTIFICADO)?.cd) || 20})</span>
-       <button type="button" data-acao="identificar"><i class="fa-solid fa-eye"></i> Tornar identificado</button>`
+    ? `<span><i class="fa-solid fa-eye-slash"></i> Não identificado para os jogadores (CD ${Number(guardado?.cd) || 20})</span>
+       <button type="button" data-acao="identificar"><i class="fa-solid fa-eye"></i> Tornar identificado</button>
+       <details class="t20i-identificar-real"><summary>Item verdadeiro: <b class="t20i-identificar-nome"></b></summary><div class="t20i-identificar-descricao"></div></details>`
     : `<span><i class="fa-solid fa-eye-slash"></i> Item não identificado</span>
        <button type="button" data-acao="tentar"><i class="fa-solid fa-magnifying-glass"></i> Tentar identificar</button>`;
+  if (gm) {
+    // O original mora no depósito do Mestre (ou na flag, no formato antigo).
+    lerOriginal(guardado).then((original) => {
+      if (!original) return;
+      faixa.querySelector(".t20i-identificar-nome").textContent = original.nome ?? "";
+      if (!original.descricao) return;
+      const alvo = faixa.querySelector(".t20i-identificar-descricao");
+      const enriquecer = foundry.applications?.ux?.TextEditor?.implementation?.enrichHTML ?? globalThis.TextEditor?.enrichHTML;
+      return Promise.resolve(enriquecer ? enriquecer.call(foundry.applications?.ux?.TextEditor?.implementation ?? TextEditor, original.descricao, { relativeTo: item, async: true }) : original.descricao)
+        .then((html) => { alvo.innerHTML = html; })
+        .catch(() => { alvo.innerHTML = original.descricao; });
+    }).catch((err) => console.error(err));
+  }
   faixa.querySelector("button").addEventListener("click", (ev) => {
     ev.preventDefault();
     if (ev.currentTarget.dataset.acao === "identificar") identificar(item);
