@@ -28,6 +28,12 @@ export function ehV14() {
 }
 
 const TIPOS_DE_USO = ["self", "ability", "attack", "consumable", "equipment", "power", "skill", "spell"];
+/**
+ * Com nomes, o 1.6 oferece o efeito em qualquer item do tipo OU com o nome
+ * (nas perícias e atributos exige os dois). Para valer só no item escolhido,
+ * o tipo tem de ficar de fora.
+ */
+const NOME_BASTA = new Set(["attack", "consumable", "equipment", "power", "spell"]);
 const CHAVES_MOVIDAS = ["onuse", "durationScene", "items", "custo", "aumenta"];
 const MODO_PARA_TIPO = { 0: "custom", 1: "multiply", 2: "add", 3: "downgrade", 4: "upgrade", 5: "override" };
 const TIPO_PARA_MODO = Object.fromEntries(Object.entries(MODO_PARA_TIPO).map(([m, t]) => [t, Number(m)]));
@@ -109,7 +115,7 @@ export function efeitoV14(dados) {
         aumenta: !!t.aumenta,
         custo: Number.isFinite(custo) ? custo : null,
         names: nomes,
-        types: TIPOS_DE_USO.filter(k => t[k])
+        types: TIPOS_DE_USO.filter(k => t[k] && !(nomes.length && NOME_BASTA.has(k)))
       };
       // No 1.6 um efeito de uso nunca vale passivamente; "automático"
       // passou a ser o que antes era "não suspenso".
