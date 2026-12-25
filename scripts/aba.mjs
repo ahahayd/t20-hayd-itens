@@ -27,6 +27,8 @@ import {
   carregarConjuradora, descartarConjuradora, dispararConjuradora,
   ativarDancarina, desativarDancarina, gastarFrenetica, ajustarFrenetica, alternarPiedosa
 } from "./automacoes.mjs";
+import { alternarUso, usosDoItem } from "./encantos-uso.mjs";
+import { painelPassivo } from "./encantos-ficha.mjs";
 import { acharSugestao, capacidadePadrao } from "./regras.mjs";
 import { usaMunicao, definirCapacidade } from "./municao.mjs";
 
@@ -189,7 +191,11 @@ function montarPainel(item, reg, def, d, editavel) {
     case "piedosa":
       return { piedosa: true, podeUsar, ativa: !estado.inativa };
   }
-  return null;
+  if (def.especial !== reg.key) return null; // desligado pelo Mestre no editor
+  const uso = usosDoItem(item).find(u => u.id === reg.id);
+  if (uso) return { uso, podeUsar: podeUsar && (uso.emUso || uso.ligado) };
+  const info = painelPassivo(item, reg);
+  return info ? { info } : null;
 }
 
 function montarLista(item, lista, entradas, d, editavel, todasEntradas = null) {
@@ -433,7 +439,8 @@ const ACOES = {
   "frenetica-gastar": (item, l) => gastarFrenetica(item, l.id),
   "frenetica-mais": (item, l) => ajustarFrenetica(item, l.id, 1),
   "frenetica-menos": (item, l) => ajustarFrenetica(item, l.id, -1),
-  "piedosa-alternar": (item, l) => alternarPiedosa(item, l.id)
+  "piedosa-alternar": (item, l) => alternarPiedosa(item, l.id),
+  "uso-alternar": (item, l) => alternarUso(item, registroPorId(item, l.id)?.reg.key)
 };
 
 function ativarListeners(app, item, $aba) {

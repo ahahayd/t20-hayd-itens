@@ -395,7 +395,7 @@ export const ENCANTOS = {
       desc: "Use somente contra o tipo de criatura da arma" }] },
 
   "arremesso": { nome: "Arremesso", tipo: "encanto", cats: ["arma"], fonte: "T20 p.335",
-    beneficio: "Pode ser arremessada em alcance curto (ou +1 categoria) e volta voando", efeitos: [] },
+    beneficio: "Pode ser arremessada em alcance curto (ou +1 categoria) e volta voando", especial: "arremesso", efeitos: [] },
 
   "assassina": { nome: "Assassina", tipo: "encanto", cats: ["arma", "municao"], fonte: "T20 p.335",
     beneficio: "Dados de ataque furtivo viram d8; 2 PM para rolar novamente resultados 1 no furtivo",
@@ -405,7 +405,7 @@ export const ENCANTOS = {
       desc: "Com o Ataque Furtivo aplicado, todo resultado 1 nos dados do furtivo é rolado novamente (inclusive os novos 1s)" }] },
 
   "cacadora": { nome: "Caçadora", tipo: "encanto", cats: ["arma", "municao"], fonte: "T20 p.335",
-    beneficio: "Ignora camuflagem leve/total e cobertura leve; +1 categoria de alcance à distância", efeitos: [] },
+    beneficio: "Ignora camuflagem leve/total e cobertura leve; +1 categoria de alcance à distância", especial: "cacadora", efeitos: [] },
 
   "congelante": { nome: "Congelante", tipo: "encanto", cats: ["arma", "municao"], fonte: "T20 p.335",
     beneficio: "+1d6 de frio; 1×/rodada, 2 PM: se acertar, enreda a vítima por 1 rodada",
@@ -532,7 +532,7 @@ export const ENCANTOS = {
     ] },
 
   "veloz": { nome: "Veloz", tipo: "encanto", cats: ["arma"], fonte: "T20 p.336",
-    beneficio: "Concede Ataque Extra do guerreiro, só com esta arma (se já possui, custo −1 PM)", efeitos: [] },
+    beneficio: "Concede Ataque Extra do guerreiro, só com esta arma (se já possui, custo −1 PM)", especial: "veloz", efeitos: [] },
 
   "venenosa": { nome: "Venenosa", tipo: "encanto", cats: ["arma", "municao"], fonte: "T20 p.336",
     beneficio: "1×/rodada, 2 PM: se acertar, a vítima fica envenenada (1d12 PV/rodada por 3 rodadas)",
@@ -562,7 +562,7 @@ export const ENCANTOS = {
     ] },
 
   "brumosa": { nome: "Brumosa", tipo: "encanto", cats: ["arma", "municao"], fonte: "HA p.256",
-    beneficio: "A cada acerto, você recebe camuflagem leve por 1 rodada", efeitos: [] },
+    beneficio: "A cada acerto, você recebe camuflagem leve por 1 rodada", especial: "brumosa", efeitos: [] },
 
   "cantante": { nome: "Cantante", tipo: "encanto", cats: ["arma"], fonte: "HA p.256",
     beneficio: "+2 em Atuação; 1 PM: você e aliados em alcance curto recebem +1 no ataque por 1 rodada",
@@ -669,7 +669,7 @@ export const ENCANTOS = {
 
   "reflexiva": { nome: "Reflexiva", tipo: "encanto", cats: ["arma"], fonte: "HA p.257",
     beneficio: "1×/rodada, ao ser alvo de magia, gaste PM igual ao círculo para refleti-la",
-    prereqs: ["cristalina"], efeitos: [] },
+    prereqs: ["cristalina"], especial: "reflexiva", efeitos: [] },
 
   "ressonante": { nome: "Ressonante", tipo: "encanto", cats: ["arma", "municao"], fonte: "HA p.257",
     beneficio: "Ao acertar, 2 PM: onda de choque psíquica em outra criatura em alcance curto (metade do dano)",
@@ -709,10 +709,10 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.pericias.acro.bonus", value: "5" }] }] },
 
   "alado": { nome: "Alado", tipo: "encanto", cats: ["armadura"], fonte: "T20 p.337",
-    beneficio: "2 PM: asas emergem — deslocamento de voo 12m (sustentado)", efeitos: [] },
+    beneficio: "2 PM: asas emergem — deslocamento de voo 12m (sustentado)", especial: "alado", efeitos: [] },
 
   "animado": { nome: "Animado", tipo: "encanto", cats: ["escudo"], fonte: "T20 p.337",
-    beneficio: "Ação de movimento + 1 PM: o escudo flutua e defende sozinho até o fim da cena", efeitos: [] },
+    beneficio: "Ação de movimento + 1 PM: o escudo flutua e defende sozinho até o fim da cena", especial: "animado", efeitos: [] },
 
   "assustador": { nome: "Assustador", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.337",
     beneficio: "Ação de movimento + 2 PM: inimigos em alcance curto ficam abalados (Vontade CD Car evita)",
@@ -735,7 +735,12 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.attributes.defesa.bonus", value: "2" }] }] },
 
   "escorregadio": { nome: "Escorregadio", tipo: "encanto", cats: ["armadura"], fonte: "T20 p.337",
-    beneficio: "+10 em Acrobacia para escapar e em manobras contra agarrar", efeitos: [] },
+    beneficio: "+10 em Acrobacia para escapar e em manobras contra agarrar", efeitos: [
+      { skill: true, periciaFixa: "acro", suspenso: true, nome: "Escapar", changes: [{ key: "roll", value: "10" }],
+        desc: "+10 em Acrobacia para escapar" },
+      { skill: true, periciaFixa: "luta", suspenso: true, nome: "Contra agarrar", changes: [{ key: "roll", value: "10" }],
+        desc: "+10 no teste de manobra para não ser agarrado" }
+    ] },
 
   "esmagador": { nome: "Esmagador", tipo: "encanto", cats: ["escudo"], fonte: "T20 p.338",
     beneficio: "+2 em ataques e dano com o escudo e o dano dele aumenta um passo",
@@ -745,10 +750,10 @@ export const ENCANTOS = {
     ], opcional: true, desc: "Use ao atacar com o escudo" }] },
 
   "fantasmagorico": { nome: "Fantasmagórico", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
-    beneficio: "Lança Manto de Sombras", efeitos: [] },
+    beneficio: "Lança Manto de Sombras", especial: "fantasmagorico", efeitos: [] },
 
   "fortificado": { nome: "Fortificado", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
-    beneficio: "Chance de ignorar dano extra de crítico/furtivo: 25% (escudos), 50% (armaduras)", efeitos: [] },
+    beneficio: "Chance de ignorar dano extra de crítico/furtivo: 25% (escudos), 50% (armaduras)", nota: "A chance de ignorar o dano extra fica com o T20 Hayd GMTools, quando ele está ativo.", efeitos: [] },
 
   "gelido": { nome: "Gélido", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
     beneficio: "Redução de frio 10; ação de movimento + 2 PM: 10 PV temporários até o fim da cena",
@@ -768,7 +773,7 @@ export const ENCANTOS = {
       desc: "Aplique aos inimigos em alcance curto que falharem na Vontade (1d6 rodadas)" }] },
 
   "ilusorio": { nome: "Ilusório", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
-    beneficio: "Ação de movimento + 1 PM: o item parece roupa comum, mantendo as propriedades", efeitos: [] },
+    beneficio: "Ação de movimento + 1 PM: o item parece roupa comum, mantendo as propriedades", especial: "ilusorio", efeitos: [] },
 
   "incandescente": { nome: "Incandescente", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
     beneficio: "Redução de fogo 10; ação de movimento + 2 PM: 1d6 de fogo em adjacentes no início dos seus turnos",
@@ -795,7 +800,7 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.modificadores.pericias.resistencia", value: "+2" }] }] },
 
   "refletor": { nome: "Refletor", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
-    beneficio: "1×/rodada, ao ser alvo de magia, gaste PM igual ao custo dela para refleti-la", efeitos: [] },
+    beneficio: "1×/rodada, ao ser alvo de magia, gaste PM igual ao custo dela para refleti-la", especial: "refletor", efeitos: [] },
 
   "relampejante": { nome: "Relampejante", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
     beneficio: "Redução de eletricidade 10; ação de movimento + 2 PM: quem o atacar corpo a corpo sofre 2d6 de eletricidade",
@@ -815,7 +820,7 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.pericias.furt.bonus", value: "5" }] }] },
 
   "zeloso": { nome: "Zeloso", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "T20 p.338",
-    beneficio: "1×/rodada, quando aliado adjacente é alvo de ataque, 1 PM para se tornar o alvo", efeitos: [] },
+    beneficio: "1×/rodada, quando aliado adjacente é alvo de ataque, 1 PM para se tornar o alvo", especial: "zeloso", efeitos: [] },
 
   /* ---------------- Armaduras e Escudos — HA ---------------- */
   "abissal": { nome: "Abissal", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
@@ -826,13 +831,23 @@ export const ENCANTOS = {
     ] },
 
   "ancorada": { nome: "Ancorada", tipo: "encanto", cats: ["armadura"], fonte: "HA p.259",
-    beneficio: "+5 em Atletismo para escalar; 1 PM: deslocamento de escalada 12m (sustentado)", efeitos: [] },
+    beneficio: "+5 em Atletismo para escalar; 1 PM: deslocamento de escalada 12m (sustentado)", especial: "ancorada",
+    efeitos: [
+      { skill: true, periciaFixa: "atle", suspenso: true, nome: "Escalar", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 em Atletismo para escalar" }
+    ] },
 
   "anulador": { nome: "Anulador", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
-    beneficio: "1×/rodada, ao ser alvo de magia, 3 PM por círculo para anulá-la", prereqs: ["abascanto"], efeitos: [] },
+    beneficio: "1×/rodada, ao ser alvo de magia, 3 PM por círculo para anulá-la", prereqs: ["abascanto"], especial: "anulador", efeitos: [] },
 
   "arboreo": { nome: "Arbóreo", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
-    beneficio: "Resistência a magia divina +5; lança Controlar Plantas", efeitos: [] },
+    beneficio: "Resistência a magia divina +5; lança Controlar Plantas", especial: "arboreo",
+    efeitos: [
+      { skill: true, periciaFixa: ["fort", "refl", "vont"], suspenso: true, nome: "Magia divina", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 no teste de resistência contra magia divina" },
+      { spell: true, itensFixos: ["Controlar Plantas"], seConhece: true, suspenso: false, custo: "-1",
+        desc: "Reduz em −1 PM o custo de Controlar Plantas, que você já conhece" }
+    ] },
 
   "astuto": { nome: "Astuto", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
     beneficio: "+5 em Intuição e Percepção; 1×/rodada, 3 PM: detecta escondidos/invisíveis em alcance curto",
@@ -847,10 +862,15 @@ export const ENCANTOS = {
       desc: "Inimigos em alcance curto ficam abalados e lentos por 1d4 rodadas (CD For/Des evita)" }] },
 
   "egide": { nome: "Égide", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
-    beneficio: "+5 na Defesa contra ataques à distância; 1×/cena, 3 PM: ignora um dano à distância", efeitos: [] },
+    beneficio: "+5 na Defesa contra ataques à distância; 1×/cena, 3 PM: ignora um dano à distância", especial: "egide", efeitos: [] },
 
   "enraizada": { nome: "Enraizada", tipo: "encanto", cats: ["armadura"], fonte: "HA p.259",
-    beneficio: "+5 contra derrubar e empurrar; 2 PM: +5 contra outro efeito de movimento", efeitos: [] },
+    beneficio: "+5 contra derrubar e empurrar; 2 PM: +5 contra outro efeito de movimento", efeitos: [
+      { skill: true, periciaFixa: "luta", suspenso: true, nome: "Contra derrubar e empurrar", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 para resistir às manobras derrubar e empurrar" },
+      { skill: true, periciaFixa: ["fort", "refl", "vont"], suspenso: true, custo: "2", nome: "Efeito de movimento", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 no teste de resistência contra outro efeito de movimento" }
+    ] },
 
   "esmerico": { nome: "Esmérico", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.259",
     beneficio: "Redução de ácido 10, resistência a veneno +5; 1 PM: estende a proteção a aliados próximos",
@@ -861,7 +881,7 @@ export const ENCANTOS = {
     beneficio: "1×/cena, se reduzido a 0 PV, 5 PM para ficar com 1 PV", prereqs: ["abencoado"], efeitos: [] },
 
   "etereo": { nome: "Etéreo", tipo: "encanto", cats: ["armadura"], fonte: "HA p.260",
-    beneficio: "1×/cena, 3 PM: incorpóreo por 1 rodada", efeitos: [] },
+    beneficio: "1×/cena, 3 PM: incorpóreo por 1 rodada", especial: "etereo", efeitos: [] },
 
   "geomantico": { nome: "Geomântico", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
     beneficio: "RD 10/impacto e fortificação 25%; lança Controlar Terra",
@@ -869,20 +889,35 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [RDExceto("impacto", 10)], desc: "RD 10 contra todo dano, exceto impacto" }] },
 
   "ligeira": { nome: "Ligeira", tipo: "encanto", cats: ["armadura"], fonte: "HA p.260",
-    beneficio: "Pode ser vestida/removida como ação livre", efeitos: [] },
+    beneficio: "Pode ser vestida/removida como ação livre", nota: "Lembrete: vista ou remova a armadura como ação livre.", efeitos: [] },
 
   "luminescente": { nome: "Luminescente", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
-    beneficio: "Lança Luz como clérigo; sensíveis à luz podem ficar cegos", efeitos: [] },
+    beneficio: "Lança Luz como clérigo; sensíveis à luz podem ficar cegos", especial: "luminescente",
+    efeitos: [
+      { spell: true, itensFixos: ["Luz"], seConhece: true, suspenso: false, custo: "-1",
+        desc: "Reduz em −1 PM o custo de Luz, que você já conhece" },
+      { spell: true, itensFixos: ["Luz"], suspenso: true, nome: "Cegar sensíveis à luz", condicao: "cego",
+        linha: { umaPorCena: true }, gatilho: "encanto-cena",
+        desc: "1×/cena: criaturas sensíveis à luz na área ficam cegas por 1 rodada (Vontade evita)" }
+    ] },
 
   "pristino": { nome: "Prístino", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
     beneficio: "Resistência a necromancia e veneno +5; 2 PM: remove doente/enjoado/envenenado de adjacente",
     efeitos: [{ nome: "Purificar", custo: "2", desc: "Remove Doente, Enjoado ou Envenenado de uma criatura adjacente" }] },
 
   "purificador": { nome: "Purificador", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
-    beneficio: "Resistência a medo e mental +5; 2 PM: aliado repete resistência contra esses efeitos", efeitos: [] },
+    beneficio: "Resistência a medo e mental +5; 2 PM: aliado repete resistência contra esses efeitos", especial: "purificador",
+    efeitos: [
+      { skill: true, periciaFixa: ["fort", "refl", "vont"], suspenso: true, nome: "Medo ou mental", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 no teste de resistência contra medo e efeitos mentais" }
+    ] },
 
   "reanimador": { nome: "Reanimador", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
-    beneficio: "Lança Curar Ferimentos (CD Sab; se já conhece, −1 PM)", efeitos: [] },
+    beneficio: "Lança Curar Ferimentos (CD Sab; se já conhece, −1 PM)", especial: "reanimador",
+    efeitos: [
+      { spell: true, itensFixos: ["Curar Ferimentos"], seConhece: true, suspenso: false, custo: "-1",
+        desc: "Reduz em −1 PM o custo de Curar Ferimentos, que você já conhece" }
+    ] },
 
   "replicante": { nome: "Replicante", tipo: "encanto", cats: ["armadura"], fonte: "HA p.260",
     beneficio: "Ao ser atingido corpo a corpo, 1 PM: causa 2d6 do mesmo tipo ao atacante e reduz o dano sofrido",
@@ -891,7 +926,11 @@ export const ENCANTOS = {
 
   "resiliente": { nome: "Resiliente", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
     beneficio: "Resistência a atordoamento/paralisia/petrificação +5; 1 PM: repete resistência contra essas condições",
-    efeitos: [] },
+    especial: "resiliente",
+    efeitos: [
+      { skill: true, periciaFixa: ["fort", "refl", "vont"], suspenso: true, nome: "Atordoamento, paralisia ou petrificação", changes: [{ key: "roll", value: "5" }],
+        desc: "+5 no teste de resistência contra atordoamento, paralisia e petrificação" }
+    ] },
 
   "vortice": { nome: "Vórtice", tipo: "encanto", cats: ["armadura", "escudo"], fonte: "HA p.260",
     beneficio: "1 PM: puxa criatura em alcance curto para adjacente (Fortitude CD For evita)",
@@ -899,14 +938,14 @@ export const ENCANTOS = {
 
   /* ---------------- Esotéricos — HA ---------------- */
   "abafador": { nome: "Abafador", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.260",
-    beneficio: "Criatura que falha na resistência contra sua magia: CD das habilidades dela −2 por 1 rodada", efeitos: [] },
+    beneficio: "Criatura que falha na resistência contra sua magia: CD das habilidades dela −2 por 1 rodada", especial: "abafador", efeitos: [] },
 
   "belico": { nome: "Bélico", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.260",
     beneficio: "Magias de dano causam +1d10 de essência",
     efeitos: [{ spell: true, changes: [{ key: "dano", value: "1d10[essencia]" }] }] },
 
   "caridoso": { nome: "Caridoso", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.260",
-    beneficio: "Magia benéfica em aliado (≥1 PM) gera 1 PM temporário para a próxima magia", efeitos: [] },
+    beneficio: "Magia benéfica em aliado (≥1 PM) gera 1 PM temporário para a próxima magia", especial: "caridoso", efeitos: [] },
 
   "chocante": { nome: "Chocante", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.260",
     beneficio: "Magias de eletricidade: +1 dado do mesmo tipo e ofuscam por 1 rodada",
@@ -922,13 +961,24 @@ export const ENCANTOS = {
     efeitos: [{ spell: true, custo: "1", desc: "O dano da magia se torna não letal" }] },
 
   "embusteiro": { nome: "Embusteiro", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Usa Magia Discreta (se já possui, −1 PM e soma Carisma na CD para perceber)", efeitos: [] },
+    beneficio: "Usa Magia Discreta (se já possui, −1 PM e soma Carisma na CD para perceber)", especial: "embusteiro",
+    efeitos: [
+      { spell: true, seConhece: false, suspenso: true, custo: "2", nome: "Magia Discreta", linha: {},
+        desc: "Lança sem gesticular nem falar; perceber exige Misticismo CD 20" },
+      { spell: true, seConhece: true, suspenso: true, custo: "-1", nome: "Magia Discreta mais barata", linha: {},
+        desc: "Com Magia Discreta: −1 PM, e a CD de Misticismo para perceber soma seu Carisma" }
+    ] },
 
   "emergencial": { nome: "Emergencial", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "1×/rodada, ao você ou aliado sofrer dano, 4 PM: lança magia de cura como reação", efeitos: [] },
+    beneficio: "1×/rodada, ao você ou aliado sofrer dano, 4 PM: lança magia de cura como reação", especial: "emergencial",
+    efeitos: [
+      { spell: true, suspenso: true, custo: "4", nome: "Cura como reação", gatilho: "encanto-rodada",
+        linha: { se: ["cura"], marcar: ["reacaoDeCura"], umaPorRodada: true },
+        desc: "1×/rodada: lança a magia de cura como reação ao dano sofrido por você ou por um aliado em alcance curto" }
+    ] },
 
   "encadeado": { nome: "Encadeado", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "1×/cena, ao reduzir inimigo a 0 PV com magia, causa metade do dano a outro inimigo", efeitos: [] },
+    beneficio: "1×/cena, ao reduzir inimigo a 0 PV com magia, causa metade do dano a outro inimigo", especial: "encadeado", efeitos: [] },
 
   "escultor": { nome: "Escultor", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
     beneficio: "1 PM: troca área de cone para linha ou vice-versa",
@@ -945,14 +995,17 @@ export const ENCANTOS = {
       desc: "Use em magias de frio: +1 dado e os alvos ficam vulneráveis por 1 rodada" }] },
 
   "imperioso": { nome: "Imperioso", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Ações de comando de magias diminuem em uma categoria", efeitos: [] },
+    beneficio: "Ações de comando de magias diminuem em uma categoria", nota: "Lembrete: vale na hora de dar o comando, sem rolagem.", efeitos: [] },
 
   "implacavel": { nome: "Implacável", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
     beneficio: "+2 PM: afeta alvo sem linha de efeito (visto no último turno)", prereqs: ["*"],
     efeitos: [{ spell: true, custo: "2", desc: "Afeta um alvo sem linha de efeito, ainda dentro do alcance" }] },
 
   "incriminador": { nome: "Incriminador", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "1×/cena, 3 PM: ilusão mostra a magia sendo lançada por outra criatura", efeitos: [] },
+    beneficio: "1×/cena, 3 PM: ilusão mostra a magia sendo lançada por outra criatura", efeitos: [
+      { spell: true, suspenso: true, custo: "3", nome: "Outra criatura", gatilho: "encanto-cena", linha: { umaPorCena: true },
+        desc: "1×/cena: uma ilusão mostra a magia sendo lançada por outra criatura" }
+    ] },
 
   "inflamavel": { nome: "Inflamável", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
     beneficio: "Magias de fogo: +1 dado do mesmo tipo e deixam em chamas",
@@ -960,10 +1013,18 @@ export const ENCANTOS = {
       desc: "Use em magias de fogo: +1 dado e os alvos ficam em chamas" }] },
 
   "inquisidor": { nome: "Inquisidor", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Magia divina contra não-devoto: +1 na CD (+2 com Devoto Fiel)", efeitos: [] },
+    beneficio: "Magia divina contra não-devoto: +1 na CD (+2 com Devoto Fiel)", especial: "inquisidor",
+    efeitos: [
+      { spell: true, seConhece: false, suspenso: true, nome: "Contra não devoto", changes: [{ key: "cd", value: "1" }],
+        linha: { se: ["divina", "resistencia"], marcar: ["soDivina"] },
+        desc: "+1 na CD de magia divina contra quem não é devoto da divindade" },
+      { spell: true, seConhece: true, suspenso: true, nome: "Contra não devoto", changes: [{ key: "cd", value: "2" }],
+        linha: { se: ["divina", "resistencia"], marcar: ["soDivina"] },
+        desc: "+2 na CD de magia divina contra quem não é devoto da divindade (Devoto Fiel)" }
+    ] },
 
   "insistente": { nome: "Insistente", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Efeitos aplicados só ao lançar valem também para a 2ª rodada da magia", efeitos: [] },
+    beneficio: "Efeitos aplicados só ao lançar valem também para a 2ª rodada da magia", nota: "Lembrete: na segunda rodada da magia, some de novo os efeitos que valeram ao lançar.", efeitos: [] },
 
   "khalmyrita": { nome: "Khalmyrita", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
     beneficio: "Magia de efeito variável: escolha o valor médio em vez de rolar", conflita: ["nimbico"], efeitos: [] },
@@ -981,13 +1042,21 @@ export const ENCANTOS = {
     efeitos: [] },
 
   "retaliador": { nome: "Retaliador", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "+1 na CD da próxima magia por 10 pontos de dano evitados com RD de magia sua", efeitos: [] },
+    beneficio: "+1 na CD da próxima magia por 10 pontos de dano evitados com RD de magia sua", efeitos: [
+      { spell: true, suspenso: true, aumenta: true, nome: "Dano evitado", changes: [{ key: "cd", value: "1" }],
+        linha: { se: ["dano", "resistencia"] },
+        desc: "+1 na CD para cada 10 pontos de dano evitados pela RD de uma magia sua (até o fim do seu próximo turno)" }
+    ] },
 
   "sanguessuga": { nome: "Sanguessuga", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Inimigo falhou na resistência contra sua magia: você recebe 10 PV temporários", efeitos: [] },
+    beneficio: "Inimigo falhou na resistência contra sua magia: você recebe 10 PV temporários", especial: "sanguessuga", efeitos: [] },
 
   "traicoeiro": { nome: "Traiçoeiro", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
-    beneficio: "Se a magia hostil afeta um aliado, todas as criaturas afetadas sofrem −2 na resistência", efeitos: [] },
+    beneficio: "Se a magia hostil afeta um aliado, todas as criaturas afetadas sofrem −2 na resistência", efeitos: [
+      { spell: true, suspenso: true, nome: "Atinge um aliado", changes: [{ key: "cd", value: "2" }],
+        linha: { se: ["resistencia"], marcar: ["aliadoEInimigo"] },
+        desc: "Com um aliado entre os afetados, todos sofrem −2 no teste de resistência (entra como +2 na CD)" }
+    ] },
 
   "verdugo": { nome: "Verdugo", tipo: "encanto", cats: ["esoterico"], fonte: "HA p.261",
     beneficio: "1ª vez na cena que reduz inimigo a 0 PV com magia: +1 de dano por dado até o fim da cena",
@@ -996,7 +1065,7 @@ export const ENCANTOS = {
 
   /* ---------------- Acessórios — HA ---------------- */
   "aconchegante": { nome: "Aconchegante", tipo: "encanto", cats: ["vestuario", "acessorio"], fonte: "HA p.263",
-    beneficio: "Melhora o descanso em uma categoria", efeitos: [] },
+    beneficio: "Melhora o descanso em uma categoria", especial: "aconchegante", efeitos: [] },
 
   "ajudante": { nome: "Ajudante", tipo: "encanto", cats: ["ferramenta", "acessorio"], fonte: "HA p.263",
     beneficio: "+2 no bônus de perícia fornecido pela ferramenta", escolhePericia: true,
@@ -1008,7 +1077,7 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.pericias.inti.bonus", value: "2" }] }] },
 
   "compacto": { nome: "Compacto", tipo: "encanto", cats: ["geral", "acessorio"], fonte: "HA p.263",
-    beneficio: "O equipamento não ocupa espaços", efeitos: [] },
+    beneficio: "O equipamento não ocupa espaços", especial: "compacto", efeitos: [] },
 
   "imaculado": { nome: "Imaculado", tipo: "encanto", cats: ["vestuario", "acessorio"], fonte: "HA p.263",
     beneficio: "+2 em Diplomacia e +2 na CD de Aparência Inofensiva e similares",
@@ -1019,10 +1088,10 @@ export const ENCANTOS = {
     efeitos: [{ passivo: true, changes: [{ key: "system.pericias.enga.bonus", value: "2" }] }] },
 
   "ligeiro": { nome: "Ligeiro", tipo: "encanto", cats: ["geral", "acessorio"], fonte: "HA p.263",
-    beneficio: "Pode ser vestido ou removido como ação livre", efeitos: [] },
+    beneficio: "Pode ser vestido ou removido como ação livre", nota: "Lembrete: vista ou remova o item como ação livre.", efeitos: [] },
 
   "prontidao": { nome: "Prontidão", tipo: "encanto", cats: ["geral", "acessorio"], fonte: "HA p.263",
-    beneficio: "Em alcance curto, empunhar/guardar o item é ação livre", efeitos: [] }
+    beneficio: "Em alcance curto, empunhar/guardar o item é ação livre", nota: "Lembrete: empunhar ou guardar o item é ação livre.", efeitos: [] }
 };
 
 /* ================================================================== */
@@ -1350,7 +1419,12 @@ function rotuloPericia(chave) {
  * Campos extras do formato de efeito (além dos do cabeçalho):
  *   poder: true            → efeito de uso nos poderes do ator
  *   restritoAEscolha       → só vale nos poderes/magias escolhidos na aba
- *   periciaFixa: "ladi"    → efeito de perícia restrito a essa perícia
+ *   periciaFixa: "ladi"    → efeito de perícia restrito a essa perícia (ou lista)
+ *   itensFixos: ["Luz"]    → só vale nos poderes/magias com esses nomes
+ *   seConhece: bool        → só existe se o personagem já tem (ou não tem)
+ *                            o poder ou a magia do encanto (CONHECE)
+ *   linha: { se, marcar }  → quando a linha aparece na janela de uso e quando
+ *                            já vem marcada (encantos-janela.mjs)
  *   suspenso: bool         → força o estado inicial (marcado/desmarcado)
  *   nomeExato              → usa `nome` sem o prefixo da entrada
  *   aumenta                → aplicável várias vezes no diálogo de uso
@@ -1433,6 +1507,7 @@ export function montarEfeitosAE(key, entrada, entradaId, item, opcoes = {}) {
     if (ef.gatilho) extras.gatilho = ef.gatilho;
     if (ef.rolagemExtra) extras.rolagemExtra = ef.rolagemExtra;
     if (ef.aplicaNoUsuario) extras.aplicaNoUsuario = ef.aplicaNoUsuario;
+    if (ef.linha) extras.linha = ef.linha;
     if (temMarcadores(ef.nome) || (ef.aplicaModelo && temMarcadores(efeitos.find(m => m.modelo === ef.aplicaModelo)?.nome))) {
       extras.nomeDinamico = true;
     }
@@ -1554,7 +1629,9 @@ export function montarEfeitosAE(key, entrada, entradaId, item, opcoes = {}) {
     if (ef.restritoAEscolha) {
       dados.flags.tormenta20.items = opcoes.alvos.join(";");
     } else if (skill && ef.periciaFixa) {
-      dados.flags.tormenta20.items = rotuloPericia(ef.periciaFixa);
+      dados.flags.tormenta20.items = [ef.periciaFixa].flat().map(rotuloPericia).join(";");
+    } else if (ef.itensFixos) {
+      dados.flags.tormenta20.items = ef.itensFixos.join(";");
     } else if (skill && opcoes.pericia) {
       const rotulo = rotuloPericia(opcoes.pericia);
       if (!ef.nomeExato) dados.name = `${nome} (${rotulo})`;

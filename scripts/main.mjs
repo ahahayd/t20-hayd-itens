@@ -21,6 +21,10 @@ import * as badges from "./badges.mjs";
 import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
 import * as escudoArma from "./escudo-arma.mjs";
 import * as condicao from "./condicao.mjs";
+import * as encantosUso from "./encantos-uso.mjs";
+import * as encantosFicha from "./encantos-ficha.mjs";
+import * as encantosChat from "./encantos-chat.mjs";
+import * as encantosJanela from "./encantos-janela.mjs";
 import { itemDeMenu } from "./versao.mjs";
 import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
 
@@ -36,6 +40,10 @@ Hooks.once("init", () => {
   // Versão dos dados gravados no mundo (migração do v14, ver migrar()).
   game.settings.register(MODULO, "versaoDados", {
     scope: "world", config: false, type: Number, default: 1
+  });
+  // Encantos que ganharam mecânica: os itens que já os tinham são refeitos uma vez.
+  game.settings.register(MODULO, "versaoEncantos", {
+    scope: "world", config: false, type: Number, default: 0
   });
 
   game.settings.registerMenu(MODULO, "homebrewMenu", {
@@ -68,6 +76,8 @@ Hooks.once("setup", () => {
   catch (err) { console.error(`${MODULO} | Falha ao ligar as automações de rolagem`, err); }
   try { automacoes.registrarEnvoltoriosDeAtor(); }
   catch (err) { console.error(`${MODULO} | Falha ao ligar as automações do ator`, err); }
+  try { encantosFicha.registrarDescanso(); }
+  catch (err) { console.error(`${MODULO} | Falha ao ligar o Aconchegante`, err); }
 });
 
 Hooks.once("ready", () => {
@@ -90,6 +100,10 @@ Hooks.once("ready", () => {
       destruir: condicao.destruir,
       consertar: condicao.consertar
     },
+    encantos: {
+      alternar: encantosUso.alternarUso,
+      defesaContra: encantosChat.defesaContra
+    }
   };
   const mod = game.modules.get(MODULO);
   if (mod) mod.api = api;
@@ -102,7 +116,9 @@ Hooks.once("ready", () => {
 
   // v14: refaz os efeitos no formato do Tormenta20 1.6 (migrar(), abaixo).
   if (ehV14() && game.user === game.users.activeGM) {
-    migrar().catch(err => console.error(`${MODULO} | Falha na migração`, err));
+    migrar().then(refazerEncantos).catch(err => console.error(`${MODULO} | Falha na migração`, err));
+  } else {
+    refazerEncantos().catch(err => console.error(`${MODULO} | Falha ao atualizar os encantos`, err));
   }
 
   // v13 — migração leve (GM): (1) marcador nativo do Lancinante; (2) preenche
@@ -176,6 +192,14 @@ function itensGerenciados() {
     for (const token of cena.tokens) if (!token.actorLink && token.actor) juntar(token.actor.items);
   }
   return itens;
+}
+
+const VERSAO_ENCANTOS = 1;
+
+async function refazerEncantos() {
+  if (game.user !== game.users.activeGM || game.settings.get(MODULO, "versaoEncantos") >= VERSAO_ENCANTOS) return;
+  await encantosFicha.refazerEncantos(itensGerenciados());
+  await game.settings.set(MODULO, "versaoEncantos", VERSAO_ENCANTOS);
 }
 
 async function migrar() {
@@ -309,6 +333,26 @@ Hooks.on("renderChatMessageHTML", (mensagem, html) => {
   try { aoRenderizarMensagemIdentificacao(mensagem, html); }
   catch (err) { console.error(`${MODULO} | Falha no cartão de identificação`, err); }
 });
+
+/* Encantos: o que ligar, o que vale agora e o que acaba. */
+const tentar = (texto, fn) => {
+  const falhou = err => console.error(`${MODULO} | ${texto}`, err);
+  try { fn()?.catch?.(falhou); }
+  catch (err) { falhou(err); }
+};
+Hooks.on("createItem", (item, options, userId) => tentar("Falha nos encantos do item", () => encantosFicha.aoMudarItem(item, userId)));
+Hooks.on("updateItem", (item, mudou, options, userId) => tentar("Falha nos encantos do item", () => encantosFicha.aoMudarItem(item, userId)));
+Hooks.on("deleteItem", (item, options, userId) => tentar("Falha nos encantos do item", () => encantosFicha.aoMudarItem(item, userId, { apagado: true })));
+Hooks.on("createActiveEffect", efeito => tentar("Falha ao oferecer nova resistência", () => encantosChat.aoCriarEfeito(efeito)));
+Hooks.on("deleteActiveEffect", (efeito, options, userId) => tentar("Falha ao encerrar o encanto", () => encantosUso.aoApagarEfeito(efeito, userId)));
+Hooks.on("updateCombat", (combate, mudou) => tentar("Falha na virada de turno dos encantos", () => encantosUso.aoAvancarTurno(combate, mudou)));
+Hooks.on("deleteCombat", combate => tentar("Falha no fim do combate", () => encantosUso.aoEncerrarCombate(combate)));
+Hooks.on("preUpdateActor", (ator, mudou, opcoes) => tentar("Falha ao anotar o dano", () => encantosChat.aoPreAtualizarAtor(ator, mudou, opcoes)));
+Hooks.on("updateActor", (ator, mudou, opcoes) => tentar("Falha ao anotar o dano", () => encantosChat.aoAtualizarAtor(ator, opcoes)));
+Hooks.on("preCreateChatMessage", (mensagem, dados, opcoes, userId) =>
+  tentar("Falha ao marcar a mensagem", () => encantosChat.aoPreCriarMensagem(mensagem, userId, municao.municaoDaArma)));
+Hooks.on("renderAbilityUseDialog", (app, html) =>
+  tentar("Falha nas linhas da janela de uso", () => encantosJanela.aoRenderizarDialogoUso(app, html)));
 
 /* Disparo da Conjuradora: a janela de uso abre já configurada. */
 Hooks.on("renderAbilityUseDialog", (app, html) => {

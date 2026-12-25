@@ -24,6 +24,7 @@ import {
   precoMelhorias, precoEncantos, varianteInicial, variantesDoMaterial, precoDaVariante, rotuloDoTipo
 } from "./catalogo.mjs";
 import { acharSugestao, temMarcadores } from "./regras.mjs";
+import { efeitosDeAlcance } from "./encantos-regras.mjs";
 import { ehV14, efeitoV14, apagarChave } from "./versao.mjs";
 
 export const LISTAS = ["melhorias", "encantos", "materiais"];
@@ -259,10 +260,18 @@ function efeitoLancinante(item, entradaId) {
 
 /**
  * Definição efetiva de uma entrada com estado: a Frenética ganha o efeito
- * do bônus acumulado; a Piedosa desligada não concede nada.
+ * do bônus acumulado; a Piedosa desligada não concede nada; Arremesso e
+ * Caçadora dependem do alcance da arma; os encantos que mudam para quem já
+ * tem o poder ou a magia (seConhece) mostram só a versão que vale.
  */
-function defEfetiva(def, opcoes) {
+function defEfetiva(def, opcoes, item) {
   const estado = opcoes.estado ?? {};
+  if (["arremesso", "cacadora"].includes(def.especial)) {
+    return item.type === "arma" ? { ...def, efeitos: efeitosDeAlcance(def.especial, item.system) } : def;
+  }
+  if ((def.efeitos ?? []).some(ef => ef.seConhece !== undefined)) {
+    return { ...def, efeitos: def.efeitos.filter(ef => (ef.seConhece ?? !!estado.conhece) === !!estado.conhece) };
+  }
   if (def.especial === "piedosa" && estado.inativa) return { ...def, efeitos: [] };
   if (def.especial === "frenetica") {
     const bonus = Number(estado.bonus) || 0;
@@ -384,7 +393,7 @@ function montarEfeitosDaEntrada(item, key, def, id, opcoes = {}) {
     ? efeitoAmeacadora(item, id)
     : (ehV14() && def.especial === "lancinante")
       ? efeitoLancinante(item, id)
-      : montarEfeitosAE(key, defEfetiva(def, opcoes), id, item, opcoes);
+      : montarEfeitosAE(key, defEfetiva(def, opcoes, item), id, item, opcoes);
 
   /* v14 (Tormenta20 1.6): todos moram no próprio item. Os de alvo "ator"
    * (passivos, perícia, magia, poder, riders de ataque) vão com

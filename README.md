@@ -44,6 +44,19 @@ Os materiais especiais aparecem destacados visualmente na aba. Cada material tem
 - **Anátema, Cantante, Corrosiva, Cuidadora e Gárgula:** os efeitos que atingem o alvo ou os aliados aparecem como botões de aplicar no cartão do chat.
 - **Pena de Kraken e Assassina:** o crítico aumenta o dano da arma, e o Ataque Furtivo rola d8 e pode rolar de novo os resultados 1.
 
+### Encantos em jogo
+
+Cada encanto aparece onde o jogador vai procurar por ele:
+
+- **Botão direito no item (ou na aba):** abrir e recolher as asas do Alado, soltar o escudo Animado, disfarçar o Ilusório, escalar com a Ancorada e ficar incorpóreo com o Etéreo. O PM é descontado, o token mostra o que está ligado e o efeito acaba sozinho na hora certa. O escudo Animado sai da mão e continua somando na Defesa.
+- **Janela de rolagem:** Escorregadio, Ancorada, Enraizada, Resiliente, Purificador, Arremesso e Caçadora entram só na perícia ou no ataque certo. Nas magias, Emergencial, Inquisidor, Traiçoeiro, Retaliador, Incriminador e Embusteiro só aparecem quando servem para aquela magia, e os que quase sempre valem já vêm marcados.
+- **Cartão do seu ataque ou magia:** Veloz faz o ataque extra, Brumosa dá a camuflagem, Sanguessuga dá os PV temporários, Abafador reduz a CD de quem falhou e Encadeado rola a metade do dano para o próximo alvo. Caridoso devolve o PM sozinho quando você ajuda um aliado.
+- **Cartão de quem atacou você:** marcado como alvo, você vê a sua Defesa com a Égide e se o ataque ainda acerta, e pode ignorar o dano, mesmo que ele já tenha sido aplicado. Refletor, Reflexiva e Anulador respondem a magias, já com o custo certo. Zeloso oferece entrar na frente de um aliado ao lado.
+- **Quando alguém se fere ou recebe uma condição:** Emergencial oferece a cura como reação no cartão de dano (ligue os cartões de dano nas configurações do sistema). Resiliente e Purificador oferecem repetir a resistência contra as condições que cobrem.
+- **Sozinhos:** Fantasmagórico, Arbóreo, Reanimador e Luminescente põem a magia na ficha enquanto o item está equipado, ou dão o desconto a quem já a conhece. Compacto zera os espaços do item e Aconchegante melhora o descanso.
+
+Usos limitados a uma vez por rodada ou por cena são lembrados: na segunda vez o módulo avisa e pergunta, em vez de proibir. Desligar o encanto na aba para tudo o que ele faz.
+
 ### Atacar com o escudo
 
 Quando um escudo entra numa ficha de personagem, aparece junto o ataque com ele ("Escudo leve (Arma)" ou "Escudo pesado (Arma)", Tormenta20, p. 152). Os dois ficam ligados: o ataque é equipado e desequipado com o escudo, troca de nome com ele e some quando o escudo sai da ficha. O ataque não pesa nem ocupa espaço.

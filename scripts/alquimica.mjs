@@ -16,6 +16,7 @@
  * Também monta o menu de contexto da Conjuradora (guardar/disparar).
  */
 
+import { opcoesMenuEncantos } from "./encantos-uso.mjs";
 import { MODULO, obterEntrada } from "./catalogo.mjs";
 import { dadosDoItem, registroAtivo, ehMunicao } from "./efeitos.mjs";
 import { esc, cartaoHTML, listaHTML, postar } from "./mensagens.mjs";
@@ -225,6 +226,9 @@ export const descarregarInjetora = (item, indice) => descarregarDose(item, "inje
 
 export function opcoesMenuContexto(item, menuItems) {
   if (!item.actor) return;
+
+  // Alado, Animado, Etéreo… (ligar e desligar)
+  opcoesMenuEncantos(item, menuItems);
 
   // Injeção Alquímica — arma (uso pelo cartão de ataque no chat)
   if (temMelhoria(item, "injecao-alquimica")) {

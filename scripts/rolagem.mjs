@@ -26,6 +26,8 @@ import { ativarDancarina, especialLigado } from "./automacoes.mjs";
 import { ehV14, usoDe, mudancasV14 } from "./versao.mjs";
 import { aoUsarItem, usaMunicao, municaoDaArma } from "./municao.mjs";
 import { impedirUso } from "./condicao.mjs";
+import { aposLancar, comCartao } from "./encantos-chat.mjs";
+import { marcarLinhasUsadas } from "./encantos-janela.mjs";
 
 const TIPOS_USO = {
   atributo: "ability", pericia: "skill", arma: "attack", magia: "spell",
@@ -42,7 +44,10 @@ export function registrarEnvoltorios() {
   // MIXED: sem munição ou com o item destruído, o uso nem chega a acontecer.
   envolver("roll", async function (original, ...args) {
     if (impedirUso(this)) return null;
-    return aoUsarItem.call(this, original, ...args);
+    const mensagem = await aoUsarItem.call(this, original, ...args);
+    try { await aposLancar(this, mensagem); }
+    catch (err) { console.error(`${MODULO} | Falha nos encantos depois da magia`, err); }
+    return mensagem;
   }, "MIXED");
 }
 
@@ -334,13 +339,19 @@ async function aoExibirCartao(original, ...args) {
   try { sanearEfeitosDoCartao(opcoes); }
   catch (err) { console.error(`${MODULO} | Falha ao preparar os efeitos do cartão`, err); }
 
-  const resultado = await original(...args);
-
   // Só no uso de verdade (o "mostrar cartão" do menu não passa pelo
   // motor de efeitos e não traz onUseEffects).
-  if (Array.isArray(opcoes.onUseEffects) && this.flags?.[MODULO]) {
-    try { await efeitosPosUso(this, opcoes); }
-    catch (err) { console.error(`${MODULO} | Falha nas automações de uso`, err); }
+  const uso = Array.isArray(opcoes.onUseEffects);
+  const real = this.actor?.items.get(opcoes.itemId ?? this.id) ?? this;
+  const resultado = uso
+    ? await comCartao({ real, sistema: this.system, tipo: this.type }, () => original(...args))
+    : await original(...args);
+
+  if (uso && this.actor) {
+    try {
+      if (this.flags?.[MODULO]) await efeitosPosUso(this, opcoes);
+      await marcarLinhasUsadas(this.actor, efeitosAplicados(this, opcoes));
+    } catch (err) { console.error(`${MODULO} | Falha nas automações de uso`, err); }
   }
   return resultado;
 }

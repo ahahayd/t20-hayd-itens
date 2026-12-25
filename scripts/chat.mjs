@@ -7,7 +7,8 @@
  *    gastar PM na Frenética e ligar/desligar a Piedosa — também os da
  *    munição disparada; usar o veneno aplicado na arma (veneno.mjs);
  *  - a munição gasta no disparo, para todos (municao.mjs);
- *  - cartões do módulo com [data-hayd-acao] (sustentar/cancelar Dançarina).
+ *  - cartões do módulo com [data-hayd-acao] (sustentar/cancelar Dançarina);
+ *  - encantos que agem em volta da rolagem e reações (encantos-chat.mjs).
  */
 
 import { MODULO } from "./catalogo.mjs";
@@ -19,6 +20,7 @@ import {
 } from "./automacoes.mjs";
 import { esc } from "./mensagens.mjs";
 import { mensagensDeMunicao } from "./municao.mjs";
+import { acaoDeEncanto, botoesDaMagia, botoesDoAtaque, reacoesNoCartao, reacoesNoDano } from "./encantos-chat.mjs";
 import { venenoDaArma, rotuloDoVeneno, usarVeneno, notaDeCD } from "./veneno.mjs";
 
 export function aoRenderizarMensagem(mensagem, html) {
@@ -26,9 +28,10 @@ export function aoRenderizarMensagem(mensagem, html) {
   if (!raiz?.querySelector) return;
   ligarAcoes(raiz);
   const card = raiz.querySelector(".chat-card.item-card");
-  if (!card) return;
+  if (!card) return reacoesNoDano(mensagem, raiz, botao);
   notaDeCD(mensagem, card);
   decorarCartao(mensagem, card);
+  reacoesNoCartao(mensagem, card, botao);
 }
 
 /* ------------------------------------------------------------------ */
@@ -49,7 +52,10 @@ function ligarAcoes(raiz) {
       ev.preventDefault();
       botao.disabled = true;
       try {
-        const ok = await acaoDeMensagem(botao.dataset.haydAcao, ator, botao.dataset.item, botao.dataset.entrada);
+        const acao = botao.dataset.haydAcao;
+        const ok = await (acao.startsWith("encanto-")
+          ? acaoDeEncanto(acao, ator, botao.dataset)
+          : acaoDeMensagem(acao, ator, botao.dataset.item, botao.dataset.entrada));
         if (ok === false) botao.disabled = false;
       } catch (err) {
         console.error(`${MODULO} | Falha na ação do chat`, err);
@@ -144,6 +150,14 @@ function botoesDeInjecao(item) {
     }));
 }
 
+function porRodape(card, botoes) {
+  if (!botoes.length) return;
+  const rodape = document.createElement("footer");
+  rodape.className = "card-item-effects flexcol hayd-cartao-rodape";
+  rodape.append(...botoes);
+  card.appendChild(rodape);
+}
+
 function decorarCartao(mensagem, card) {
   corrigirImagensDeModelo(mensagem, card);
   const nota = mensagem.flags?.[MODULO]?.municao;
@@ -152,7 +166,9 @@ function decorarCartao(mensagem, card) {
   if (card.querySelector(".hayd-cartao-rodape")) return;
 
   const item = ator?.items?.get(card.dataset.itemId);
-  if (!ator?.isOwner || item?.type !== "arma") return;
+  if (!ator?.isOwner || !item) return;
+  if (item.type === "magia") return porRodape(card, botoesDaMagia(mensagem, item, botao));
+  if (item.type !== "arma") return;
   // A munição disparada: os encantos dela também oferecem botões. Com a
   // mesma entrada nos dois, vale a da arma.
   const municao = nota?.id ? ator.items.get(nota.id) : null;
@@ -216,12 +232,8 @@ function decorarCartao(mensagem, card) {
     botoes.push(b);
   }
 
-  if (botoes.length) {
-    const rodape = document.createElement("footer");
-    rodape.className = "card-item-effects flexcol hayd-cartao-rodape";
-    rodape.append(...botoes);
-    card.appendChild(rodape);
-  }
+  botoes.push(...botoesDoAtaque(mensagem, item, fonte, botao));
+  porRodape(card, botoes);
 
   // Drenante (e outras rolagens "de receber"): botão ao lado da rolagem.
   for (const r of mensagem.rolls ?? []) {
