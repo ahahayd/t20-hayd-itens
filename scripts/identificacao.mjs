@@ -225,7 +225,7 @@ export async function identificar(item, { aviso = true } = {}) {
   }
 }
 
-function totalDaRolagem(resultado) {
+export function totalDaRolagem(resultado) {
   if (typeof resultado?.total === "number") return resultado.total;
   const rolagem = resultado?.rolls?.find((r) => r.dice?.[0]?.faces === 20) ?? resultado?.rolls?.[0];
   return typeof rolagem?.total === "number" ? rolagem.total : null;
@@ -233,9 +233,10 @@ function totalDaRolagem(resultado) {
 
 const FLAG_TENTATIVA = "tentativaIdentificar";
 
-function rotuloDaPericia(chave) {
+/** Nome da perícia; as criadas na ficha (outros Ofícios) só têm nome no ator. */
+export function rotuloDaPericia(chave, ator = null) {
   const def = CONFIG.T20?.pericias?.[chave];
-  return game.i18n.localize(def?.label ?? chave);
+  return game.i18n.localize(def?.label ?? ator?.system?.pericias?.[chave]?.label ?? chave);
 }
 
 /** Pergunta a perícia do teste. Misticismo vem marcada; vale qualquer uma. */

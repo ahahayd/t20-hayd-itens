@@ -50,6 +50,15 @@ Quando um escudo entra numa ficha de personagem, aparece junto o ataque com ele 
 
 As melhorias e encantos que valem no ataque, como Espinhoso, Esmagador e Balístico, ficam no escudo e são aplicados sozinhos quando você ataca com ele. Se o ataque for apagado, o escudo continua na ficha. Para trazê-lo de volta, clique com o botão direito no escudo e escolha **Criar ataque com o escudo**. O Mestre pode desligar essa função nas configurações do módulo.
 
+### Itens avariados e destruídos
+
+Clique com o botão direito num item da ficha para marcá-lo como **avariado** ou **destruído** (Ameaças de Arton, p. 375). A condição aparece ao lado do nome do item.
+
+- **Avariado:** a arma tem –5 nos ataques, a armadura ou o escudo tem –5 na Defesa e a ferramenta tem –5 nos testes (marque o efeito na janela do teste, se o módulo não souber a perícia dela). O ataque com um escudo avariado também sofre a penalidade. Avariado de novo, o item é destruído.
+- **Destruído:** o item é desequipado e não pode ser usado nem equipado. Isso também acontece quando os PV do item chegam a 0, como na manobra Quebrar do T20 Hayd GMTools.
+
+Para resolver, use **Consertar** no mesmo menu ou na faixa da ficha do item. A janela já vem com o Ofício certo marcado, mas aceita qualquer perícia. O custo, um décimo do preço, sai das moedas do personagem mesmo se o teste falhar. O cartão no chat mostra o resultado e tem um botão para trocar entre sucesso e falha. **Consertar sem teste** pula a rolagem. O item consertado recupera os PV e volta a ser equipado, se o lugar dele ainda estiver livre. Aumentar os PV do item à mão também tira a condição. O Mestre pode desligar essa função nas configurações do módulo.
+
 ### Homebrews
 
 O Mestre pode criar melhorias e encantos personalizados pelo editor de efeitos incluído, que ficam disponíveis na aba como qualquer aprimoramento oficial. O editor também ajusta as entradas oficiais. Entradas com automação avançada (escolha de poder ou magia, efeito oferecido no chat, rolagem extra) são marcadas com uma engrenagem, e essa automação é preservada ao salvar.

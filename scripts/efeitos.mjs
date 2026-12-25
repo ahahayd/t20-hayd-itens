@@ -530,7 +530,7 @@ export async function sincronizarEfeitosAtor(item) {
 
   // Cópias antigas deste item (ids antigos de outra ficha)
   const apagarAtor = [...ator.effects]
-    .filter(e => e.flags?.[MODULO]?.itemId === item.id)
+    .filter(e => e.flags?.[MODULO]?.itemId === item.id && e.flags[MODULO].entradaId)
     .map(e => e.id);
 
   const criarAtor = [];
@@ -588,7 +588,7 @@ export async function reconstruirItem(item) {
   const d = dadosDoItem(item);
   const apagarItem = [...item.effects].filter(e => e.flags?.[MODULO]?.entradaId).map(e => e.id);
   const apagarAtor = item.actor
-    ? [...item.actor.effects].filter(e => e.flags?.[MODULO]?.itemId === item.id).map(e => e.id)
+    ? [...item.actor.effects].filter(e => e.flags?.[MODULO]?.itemId === item.id && e.flags[MODULO].entradaId).map(e => e.id)
     : [];
   const criarItem = [];
   const criarAtor = [];

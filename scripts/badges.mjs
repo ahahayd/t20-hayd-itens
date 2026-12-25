@@ -11,6 +11,7 @@
 import { MODULO, obterEntrada, beneficioDaVariante, varianteInicial, VARIANTES } from "./catalogo.mjs";
 import { dadosDoItem, calcularPreco, ehMagico } from "./efeitos.mjs";
 import { ocultoParaMim } from "./identificacao.mjs";
+import { condicaoDoItem } from "./condicao.mjs";
 import { esc } from "./mensagens.mjs";
 
 /**
@@ -182,14 +183,20 @@ export function chipsHtml(resumo) {
   return `<span class="hbdgs" tabindex="0" data-tooltip="${dica}" data-tooltip-class="hbdg-tooltip" data-tooltip-direction="DOWN">${partes.join("")}</span>`;
 }
 
+/** Selo de avariado ou destruído (visível também em item não identificado). */
+export function chipCondicaoHtml(item) {
+  const c = condicaoDoItem(item);
+  return c ? `<span class="hbdg hbdg-cond ${c.chave}" tabindex="0" data-tooltip="${esc(c.texto)}"><i class="${c.icone}" aria-hidden="true"></i>${c.nome}</span>` : "";
+}
+
 /**
  * Acrescenta os chips depois do nome de um elemento. Idempotente: a ficha
  * é redesenhada com frequência e o chip não pode se repetir.
  */
 export function injetarChips(alvo, item) {
   if (!alvo) return;
-  alvo.parentElement?.querySelector(":scope > .hbdgs")?.remove();
-  const html = chipsHtml(resumoDoItem(item));
+  alvo.parentElement?.querySelectorAll(":scope > .hbdgs, :scope > .hbdg-cond").forEach(el => el.remove());
+  const html = chipCondicaoHtml(item) + chipsHtml(resumoDoItem(item));
   if (html) alvo.insertAdjacentHTML("afterend", html);
 }
 
@@ -203,12 +210,22 @@ function raizDe(html) {
 
 /**
  * Listas da ficha do sistema: chips depois do nome de cada item melhorado.
- * A Ficha Hayd tem coluna e aro próprios (t20-hayd-ui) e fica de fora.
+ * A Ficha Hayd tem coluna e aro próprios (t20-hayd-ui) para os aprimoramentos:
+ * nela entra só o selo de avariado ou destruído.
  */
 export function aoRenderizarFichaAtor(app, html) {
   const raiz = raizDe(html);
   const ator = app?.actor ?? app?.document;
-  if (!raiz?.querySelectorAll || !ator?.items || raiz.matches?.(".hayd-ficha") || raiz.querySelector(".hayd-ficha")) return;
+  if (!raiz?.querySelectorAll || !ator?.items) return;
+  // Ao redesenhar, o Foundry passa só o miolo da ficha, sem a classe da janela.
+  if (raiz.matches?.(".hayd-ficha, .hf-ficha") || raiz.querySelector(".hayd-ficha, .hf-ficha")) {
+    for (const li of raiz.querySelectorAll(".hf-item[data-item-id]")) {
+      const titulo = li.querySelector(".hf-item-titulo");
+      titulo?.querySelector(".hbdg-cond")?.remove();
+      titulo?.insertAdjacentHTML("beforeend", chipCondicaoHtml(ator.items.get(li.dataset.itemId)));
+    }
+    return;
+  }
   for (const li of raiz.querySelectorAll("li.item[data-item-id]")) {
     const item = ator.items.get(li.dataset.itemId);
     if (!item?.flags?.[MODULO]) continue;
@@ -259,4 +276,4 @@ export function aoRenderizarMensagem(mensagem, html) {
 
 export const ICONES = { material: ICONE_MATERIAL, melhoria: ICONE_MELHORIA, encanto: ICONE_ENCANTO };
 
-export const BADGES = { resumoDoItem, resumoParaColuna, chipsHtml, tooltipHtml, injetarChips, estiloDoMaterial, ICONES };
+export const BADGES = { resumoDoItem, resumoParaColuna, chipsHtml, chipCondicaoHtml, tooltipHtml, injetarChips, estiloDoMaterial, ICONES };

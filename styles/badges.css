@@ -77,3 +77,8 @@
 
 /* Cartão de chat: chips sob o título, sem margem lateral */
 .chat-message .hbdgs.hbdg-cartao { margin: 6px 0 0; flex-wrap: wrap; }
+
+/* Avariado (laranja) e destruído (vermelho): por extenso, porque mudam a regra do item */
+.hbdg-cond { --h: 55; --c: .17; margin-left: 8px; vertical-align: middle; }
+.hbdg-cond.destruido { --h: 25; --c: .2; }
+.item-name > .hbdg-cond { flex: 0 0 auto; margin-right: 14px; }

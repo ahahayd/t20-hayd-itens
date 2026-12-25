@@ -20,6 +20,7 @@ import * as municao from "./municao.mjs";
 import * as badges from "./badges.mjs";
 import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
 import * as escudoArma from "./escudo-arma.mjs";
+import * as condicao from "./condicao.mjs";
 import { itemDeMenu } from "./versao.mjs";
 import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
 
@@ -30,6 +31,7 @@ Hooks.once("init", () => {
   registrarEditor();
   municao.registrarConfiguracao();
   escudoArma.registrarConfiguracao();
+  condicao.registrarConfiguracao();
 
   // Versão dos dados gravados no mundo (migração do v14, ver migrar()).
   game.settings.register(MODULO, "versaoDados", {
@@ -81,7 +83,13 @@ Hooks.once("ready", () => {
     carregarAlquimico,
     descarregarAlquimico,
     recarregar: municao.recarregar,
-    descarregar: municao.descarregar
+    descarregar: municao.descarregar,
+    condicoes: {
+      doItem: condicao.condicaoDoItem,
+      avariar: condicao.avariar,
+      destruir: condicao.destruir,
+      consertar: condicao.consertar
+    },
   };
   const mod = game.modules.get(MODULO);
   if (mod) mod.api = api;
@@ -180,7 +188,10 @@ async function migrar() {
     const aviso = ui.notifications.info(`T20 Hayd Itens: atualizando os efeitos de ${candidatos.length} item(ns) para o Tormenta20 1.6…`, { permanent: true });
     let falhas = 0;
     for (const item of candidatos) {
-      try { await efeitos.reconstruirItem(item); }
+      try {
+        await efeitos.reconstruirItem(item);
+        await condicao.sincronizarCondicao(item);
+      }
       catch (err) { falhas++; console.error(`${MODULO} | Falha ao migrar ${item.uuid}`, err); }
     }
     ui.notifications.remove?.(aviso);
@@ -210,6 +221,24 @@ Hooks.on("renderItemSheetT20", (app, html) => {
   try { aoRenderizarFichaItemOculta(app, html); }
   catch (err) { console.error(`${MODULO} | Falha ao esconder o item não identificado`, err); }
 });
+
+/* Avariado e destruído: faixa na ficha, penalidades e o que os PV do item mudam. */
+Hooks.on("renderItemSheetT20", (app, html) => {
+  try { condicao.aoRenderizarFichaItem(app, html); }
+  catch (err) { console.error(`${MODULO} | Falha ao mostrar a condição do item`, err); }
+});
+Hooks.on("preUpdateItem", (item, mudou, options) => {
+  try { condicao.aoPreAtualizarItem(item, mudou, options); }
+  catch (err) { console.error(`${MODULO} | Falha ao conferir a condição do item`, err); }
+});
+Hooks.on("updateItem", (item, mudou, options, userId) => condicao.aoAtualizarItem(item, mudou, userId));
+Hooks.on("createItem", (item, options, userId) => condicao.aoCriarItem(item, userId));
+Hooks.on("renderChatMessageHTML", (mensagem, html) => {
+  try { condicao.aoRenderizarMensagem(mensagem, html); }
+  catch (err) { console.error(`${MODULO} | Falha no cartão do conserto`, err); }
+});
+Hooks.on("createActiveEffect", efeito => condicao.aoMudarEfeito(efeito));
+Hooks.on("deleteActiveEffect", efeito => condicao.aoMudarEfeito(efeito));
 
 /* Linha da munição embaixo das armas, na ficha do personagem. */
 Hooks.on("renderActorSheet", (app, html) => {
@@ -248,6 +277,8 @@ Hooks.on("tormenta20.getItemToggleContextOptions", (item, menuItems) => {
   catch (err) { console.error(`${MODULO} | Falha no menu de identificação`, err); }
   try { escudoArma.opcoesMenu(item, menuItems, itemDeMenu); }
   catch (err) { console.error(`${MODULO} | Falha no menu do escudo`, err); }
+  try { condicao.opcoesMenu(item, menuItems, itemDeMenu); }
+  catch (err) { console.error(`${MODULO} | Falha no menu da condição`, err); }
 });
 
 /* Ataque com o escudo: a arma vinculada acompanha o escudo. */

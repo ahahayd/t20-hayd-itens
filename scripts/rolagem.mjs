@@ -25,6 +25,7 @@ import {
 import { ativarDancarina, especialLigado } from "./automacoes.mjs";
 import { ehV14, usoDe, mudancasV14 } from "./versao.mjs";
 import { aoUsarItem, usaMunicao, municaoDaArma } from "./municao.mjs";
+import { impedirUso } from "./condicao.mjs";
 
 const TIPOS_USO = {
   atributo: "ability", pericia: "skill", arma: "attack", magia: "spell",
@@ -38,8 +39,11 @@ const TIPOS_USO = {
 export function registrarEnvoltorios() {
   envolver("rollDamage", aoRolarDano);
   envolver("displayCard", aoExibirCartao);
-  // MIXED: sem munição, o ataque nem chega a acontecer.
-  envolver("roll", aoUsarItem, "MIXED");
+  // MIXED: sem munição ou com o item destruído, o uso nem chega a acontecer.
+  envolver("roll", async function (original, ...args) {
+    if (impedirUso(this)) return null;
+    return aoUsarItem.call(this, original, ...args);
+  }, "MIXED");
 }
 
 /** Envolve um método de ItemT20 (libWrapper, se ativo; senão, direto). */
