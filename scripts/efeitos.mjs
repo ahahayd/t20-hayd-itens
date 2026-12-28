@@ -516,6 +516,18 @@ export async function reconstruirEntrada(item, lista, id) {
   });
 }
 
+/** Apaga efeitos de entradas que o item já não tem: sobras somavam o bônus duas vezes. */
+export async function limparOrfaos(item) {
+  const d = dadosDoItem(item);
+  const ids = new Set(["materiais", "melhorias", "encantos"].flatMap(z => (d[z] ?? []).map(reg => reg.id)));
+  const orfaos = [...new Set([...item.effects, ...(item.actor?.effects ?? [])]
+    .filter(e => e.flags?.[MODULO]?.entradaId && (e.parent === item || e.flags[MODULO].itemId === item.id))
+    .map(e => e.flags[MODULO].entradaId))].filter(id => !ids.has(id));
+  if (!orfaos.length) return;
+  const { noItem, noAtor } = efeitosDasEntradas(item, orfaos);
+  await aplicarEfeitos(item, { criarItem: [], criarAtor: [], apagarItem: noItem, apagarAtor: noAtor });
+}
+
 /* ------------------------------------------------------------------ */
 /* Sincronização com o ator (item entra/sai da ficha)                 */
 /* ------------------------------------------------------------------ */
@@ -616,7 +628,9 @@ export async function reconstruirItem(item) {
 
 /** Remove do ator os efeitos originados de um item (item excluído/removido). */
 export async function removerEfeitosAtorDoItem(ator, itemId) {
-  const efeitos = [...ator.effects].filter(e => e.flags?.[MODULO]?.itemId === itemId);
+  // Na v13 o próprio Foundry apaga os efeitos que têm o item como origem.
+  const doFoundry = e => !!CONFIG.ActiveEffect.legacyTransferral && String(e.origin ?? "").endsWith(`Item.${itemId}`);
+  const efeitos = [...ator.effects].filter(e => e.flags?.[MODULO]?.itemId === itemId && !doFoundry(e));
   if (efeitos.length) {
     await ator.deleteEmbeddedDocuments("ActiveEffect", efeitos.map(e => e.id));
   }
@@ -944,6 +958,16 @@ export async function definirAlvos(item, lista, id, alvos) {
   const reg = listas[lista]?.find(e => e.id === id);
   if (!reg) return;
   reg.alvos = [...new Set((alvos ?? []).filter(Boolean))];
+  await item.update({ [`flags.${MODULO}.${lista}`]: listas[lista] }, { render: false });
+  await reconstruirEntrada(item, lista, id);
+}
+
+/** Troca a perícia de uma entrada (Aprimorado, Ajudante) e refaz o efeito. */
+export async function definirPericia(item, lista, id, pericia) {
+  const listas = clonarListas(dadosDoItem(item));
+  const reg = listas[lista]?.find(e => e.id === id);
+  if (!reg || !CONFIG.T20?.pericias?.[pericia] || reg.pericia === pericia) return;
+  reg.pericia = pericia;
   await item.update({ [`flags.${MODULO}.${lista}`]: listas[lista] }, { render: false });
   await reconstruirEntrada(item, lista, id);
 }

@@ -16,7 +16,7 @@ import {
   dadosDoItem, definirEstado, apagarCampoDeEstado, registroAtivo, MAX_FRENETICA
 } from "./efeitos.mjs";
 import { esc, cartaoHTML, listaHTML, postar } from "./mensagens.mjs";
-import { custoDeConjuracao, agravarSangramento, limitar, houveDano } from "./regras.mjs";
+import { custoDeConjuracao, agravarSangramento, limitar, houveDano, primeiraFrase } from "./regras.mjs";
 import { ehV14, opcoesDeRoll, textoDoEfeito } from "./versao.mjs";
 
 const { DialogV2 } = foundry.applications.api;
@@ -34,15 +34,20 @@ function estadoDe(item, entradaId) {
  * Desconta PM do ator (primeiro os temporários, pelo método do sistema).
  * Sem PM suficiente, avisa e não desconta.
  */
-export async function gastarPM(ator, custo) {
-  if (!(custo > 0)) return true;
+/** Tem PM para pagar? Avisa se não tiver. */
+export function temPM(ator, custo) {
   const pm = ator?.system?.attributes?.pm;
-  if (!pm) return true;
+  if (!(custo > 0) || !pm) return true;
   const disponivel = (Number(pm.value) || 0) + (Number(pm.temp) || 0);
-  if (disponivel < custo) {
-    ui.notifications.warn(`${ator.name} não tem PM suficientes (${disponivel}/${custo}).`);
-    return false;
-  }
+  if (disponivel >= custo) return true;
+  ui.notifications.warn(`${ator.name} não tem PM suficientes (${disponivel}/${custo}).`);
+  return false;
+}
+
+export async function gastarPM(ator, custo) {
+  const pm = ator?.system?.attributes?.pm;
+  if (!(custo > 0) || !pm) return true;
+  if (!temPM(ator, custo)) return false;
   if (typeof ator.spendMana === "function") await ator.spendMana(custo, 0, false);
   else await ator.update({ "system.attributes.pm.value": Math.max(0, (Number(pm.value) || 0) - custo) });
   return true;
@@ -126,11 +131,12 @@ export async function carregarConjuradora(item, entradaId) {
       // O id identifica o efeito: no padrão do 1.6 vários efeitos de uso da
       // mesma magia têm o mesmo título, e o que ele faz está na descrição.
       selecao.push({ id: ef.id, nome: ef.name, aplica: qtd });
-      const texto = textoDoEfeito(ef);
+      const texto = primeiraFrase(textoDoEfeito(ef));
       if (qtd) resumo.push(qtd > 1 ? `${texto} (${qtd}x)` : texto);
     } else {
       selecao.push({ nome: ef.name, aplica: qtd });
-      if (qtd) resumo.push(qtd > 1 ? `${ef.name} (${qtd}x)` : ef.name);
+      const texto = primeiraFrase(ef.name);
+      if (qtd) resumo.push(qtd > 1 ? `${texto} (${qtd}x)` : texto);
     }
   }
 
@@ -159,7 +165,7 @@ export async function carregarConjuradora(item, entradaId) {
 
   await postar(ator, cartaoHTML({
     icone: "fa-solid fa-wand-sparkles",
-    titulo: `${esc(ator.name)} carregou a Conjuradora do(a) ${esc(item.name)} com:`,
+    titulo: `${esc(ator.name)} guardou uma magia na Conjuradora (${esc(item.name)})`,
     corpo: listaHTML([{ img: magia.img, nome: magia.name, extra: resumo.join(", ") }]),
     nota: `Custo: ${custo} PM${custo && !automatico ? " (desconte manualmente)" : ""}. Ao acertar, dispare a magia pelo cartão do ataque.`
   }));
@@ -199,7 +205,7 @@ export async function dispararConjuradora(item, entradaId) {
   const dados = foundry.utils.deepClone(salvo.dados);
   delete dados._id;
   foundry.utils.setProperty(dados, "system.ativacao.custo", 0);
-  foundry.utils.setProperty(dados, `flags.${MODULO}.doseTemporaria`, true);
+  foundry.utils.setProperty(dados, `flags.${MODULO}.doseTemporaria`, game.user.id);
   foundry.utils.setProperty(dados, `flags.${MODULO}.disparo`, marca);
 
   let temp = null;

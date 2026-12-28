@@ -1,7 +1,8 @@
 /**
  * t20-hayd-itens | encantos-uso.mjs
- * Encantos que o jogador liga e desliga: Alado, Ancorada, Animado, Ilusório
- * e Etéreo. Ficam no botão direito do item e na aba Melhorias & Encantos.
+ * Encantos que o jogador liga e desliga: Alado, Ancorada, Animado, Ilusório,
+ * Etéreo, Cáustica, Incandescente e Relampejante. Ficam no cartão do item, no
+ * botão direito dele e na aba Melhorias & Encantos.
  *
  * Ligado, o encanto é um efeito na ficha (com ícone no token). Apagar o
  * efeito por qualquer caminho encerra o uso, e desligar o encanto na aba
@@ -16,7 +17,8 @@ import { condicaoDoItem } from "./condicao.mjs";
 import { DESTRUIDO, podeReequipar } from "./condicao-regras.mjs";
 import { cartaoHTML, esc } from "./mensagens.mjs";
 import { ehV14, itemDeMenu, paraOSistema } from "./versao.mjs";
-import { USOS, chaveDaCena, chaveDaRodada, jaUsado } from "./encantos-regras.mjs";
+import { avisarLabaredas } from "./encantos-acao.mjs";
+import { USOS, chaveDaCena, chaveDaRodada, danosCom, jaUsado } from "./encantos-regras.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
@@ -50,6 +52,9 @@ export function encantoDoAtor(ator, key) {
   }
   return null;
 }
+
+/** Dano próprio do encanto neste item, com o ajuste da engrenagem: [{ formula, tipo }]. */
+export const danosDoEncanto = (item, key, entradaId) => danosCom(key, dadosDoItem(item).estado[entradaId]?.danos);
 
 /** Efeito do encanto ligado agora, ou null. */
 export function usoLigado(item, entradaId) {
@@ -105,9 +110,10 @@ export function dadosDeEfeito({ nome, img, texto, changes = [], cena = false, ro
     // O ícone no token: no v13 vem de haver um status; no v14, de showIcon.
     statuses: [`hayd-${flags.key ?? "encanto"}`],
     ...(ehV14() ? { showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON.ALWAYS } : {}),
-    // No v14 o Foundry apaga sozinho o que vence; aqui quem encerra é aoAvancarTurno.
+    // No v14 o Foundry apaga sozinho o que vence; quem encerra a rodada aqui é
+    // aoAvancarTurno, e o "Encerrar cena" do sistema serve de rede.
     duration: rodadas && !ehV14() ? { rounds: rodadas } : {},
-    flags: { tormenta20: { onuse: false, durationScene: !!cena, ...sistema }, [MODULO]: flags }
+    flags: { tormenta20: { onuse: false, durationScene: !!cena || (ehV14() && rodadas > 0), ...sistema }, [MODULO]: flags }
   });
 }
 
@@ -127,7 +133,7 @@ export async function ligarUso(item, key) {
 
   const flags = {
     usoDeEncanto: true, key, itemId: item.id, entradaId: id, alvo: "ator",
-    ...(def.rodadas ? { ateOTurnoDe: ator.uuid, desde: chaveAtual("rodada") } : {})
+    ...(def.rodadas ? { ateOTurnoDe: ator.uuid, desde: chaveAtual("rodada"), ...(def.primeiraRodada ? { primeiraRodada: true } : {}) } : {})
   };
   if (key === "animado") Object.assign(flags, await soltarEscudo(item));
 
@@ -136,15 +142,25 @@ export async function ligarUso(item, key) {
   const mensagem = await cartaoDeUso(ator, item, def);
   if (def.sustentada) flags.sustento = mensagem?.id ?? "";
   if (def.umaPorCena) await marcarLimite(item, id, "cena");
-  await ator.createEmbeddedDocuments("ActiveEffect", [dadosDeEfeito({
-    nome: `${def.nome}: ${def.ativo}`, img: def.img, texto: def.feito, changes: def.changes,
-    cena: def.cena, rodadas: def.rodadas, origem: item.uuid, flags
-  })]);
+  const base = { nome: `${def.nome}: ${def.ativo}`, img: def.img, texto: def.feito, origem: item.uuid };
+  // Efeito de uso não aparece no token: o bônus vai num segundo efeito, que cai com o primeiro.
+  const separado = !!def.sistema;
+  const efeitos = [dadosDeEfeito({
+    ...base, changes: separado ? [] : def.changes,
+    // v14: sem prazo nenhum, a ficha listaria o que é sustentado entre os passivos.
+    cena: def.cena || (ehV14() && def.sustentada), rodadas: def.rodadas, flags
+  })];
+  if (separado) {
+    efeitos.push(dadosDeEfeito({
+      ...base, changes: def.changes, sistema: def.sistema, flags: { acompanha: true, key, itemId: item.id, entradaId: id, alvo: "ator" }
+    }));
+  }
+  await ator.createEmbeddedDocuments("ActiveEffect", efeitos);
   return true;
 }
 
 function cartaoDeUso(ator, item, def) {
-  const custo = [`${def.custo} PM`, def.acao].filter(Boolean).join(", ");
+  const custo = [def.custo ? `${def.custo} PM` : "", def.acao].filter(Boolean).join(", ");
   return ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor: ator }),
     whisper: ator.hasPlayerOwner ? [] : game.users.filter(u => u.isGM).map(u => u.id),
@@ -152,7 +168,7 @@ function cartaoDeUso(ator, item, def) {
       icone: def.icone,
       titulo: `${esc(ator.name)}: ${esc(NOME(def, item))}`,
       texto: esc(def.feito),
-      nota: `${custo}${def.sustentada ? ". Sustentada: 1 PM no início de cada turno" : ""}.`
+      nota: custo && `${custo}${def.sustentada ? ". Sustentada: 1 PM no início de cada turno" : ""}.`
     }),
     flags: def.sustentada
       ? { tormenta20: { itemData: { name: def.nome, duracao: { units: "sust", value: 0 } } } }
@@ -234,6 +250,9 @@ export async function aoApagarEfeito(efeito, userId) {
   }
   if (m?.camuflagemPosta) await tirarCamuflagem(ator);
   if (!m?.usoDeEncanto) return;
+  await null; // o item apagado leva os dois de uma vez: espera a leva terminar
+  const juntos = ator.effects.filter(e => e.flags?.[MODULO]?.acompanha && e.flags[MODULO].entradaId === m.entradaId).map(e => e.id);
+  if (juntos.length) await ator.deleteEmbeddedDocuments("ActiveEffect", juntos);
   if (m.casaAnterior) await devolverEscudo(ator, ator.items.get(m.itemId), m.casaAnterior);
   const def = USOS[m.key];
   if (def?.aoAcabar && ator.items.get(m.itemId)) {
@@ -273,18 +292,35 @@ function efeitosAteOTurno(combate, filtro) {
   })).filter(x => x.ids.length);
 }
 
+/** Modelos aplicados pelo cartão que duram rodadas ("cena" não entra). */
+async function apagarModelos(combate, filtro = () => true) {
+  const emRodadas = e => (ehV14() ? e.duration.expiry === "turnStart" : !!e.duration.rounds);
+  for (const ator of new Set(combate.combatants.map(c => c.actor).filter(Boolean))) {
+    const ids = ator.effects.filter(e => e.flags?.[MODULO]?.copiaDeModelo && emRodadas(e) && filtro(e)).map(e => e.id);
+    if (ids.length) await ator.deleteEmbeddedDocuments("ActiveEffect", ids);
+  }
+}
+
 /** updateCombat: no começo do turno, vence o que dura 1 rodada e pergunta do que é sustentado. */
 export async function aoAvancarTurno(combate, mudou) {
   if (!("turn" in mudou || "round" in mudou) || game.user !== game.users.activeGM || !(combate.round > 0)) return;
+  // v13: o prazo só conta, não acaba (o ácido da Corrosiva queimaria todo turno).
+  if (!ehV14()) await apagarModelos(combate, e => e.duration.remaining <= 0);
   const ator = combate.combatant?.actor;
   if (!ator) return;
 
   const agora = chaveDaRodada(combate);
-  for (const { ator: dono, ids } of efeitosAteOTurno(combate, m => m.ateOTurnoDe === ator.uuid && m.desde !== agora)) {
+  // Ligado antes do combate, o da primeira rodada espera por ela.
+  const venceu = m => (m.primeiraRodada
+    ? (m.desde ? m.desde !== agora : combate.round > 1)
+    : m.ateOTurnoDe === ator.uuid && m.desde !== agora);
+  for (const { ator: dono, ids } of efeitosAteOTurno(combate, venceu)) {
     await dono.deleteEmbeddedDocuments("ActiveEffect", ids);
   }
-  for (const efeito of ator.effects.filter(e => e.flags?.[MODULO]?.usoDeEncanto && USOS[e.flags[MODULO].key]?.sustentada)) {
-    if (!sustentoDeFora(ator, efeito.flags[MODULO].sustento)) await pedirSustentacao(ator, efeito);
+  for (const efeito of ator.effects.filter(e => e.flags?.[MODULO]?.usoDeEncanto)) {
+    const { key, sustento } = efeito.flags[MODULO];
+    if (USOS[key]?.sustentada && !sustentoDeFora(ator, sustento)) await pedirSustentacao(ator, efeito);
+    if (USOS[key]?.noTurno) await avisarLabaredas(ator, efeito);
   }
 }
 
@@ -292,6 +328,7 @@ export async function aoAvancarTurno(combate, mudou) {
 export async function aoEncerrarCombate(combate) {
   if (game.user !== game.users.activeGM) return;
   for (const { ator, ids } of efeitosAteOTurno(combate, () => true)) await ator.deleteEmbeddedDocuments("ActiveEffect", ids);
+  await apagarModelos(combate);
 }
 
 function pedirSustentacao(ator, efeito) {
@@ -344,7 +381,7 @@ export function usosDoItem(item) {
     const ligado = !!usoLigado(item, achado.reg.id);
     return [{
       key, id: achado.reg.id, icone: def.icone, ligado, emUso: itemEmUso(item),
-      rotulo: ligado ? maiuscula(def.desligar) : `${maiuscula(def.ligar)} (${def.custo} PM)`,
+      rotulo: ligado ? maiuscula(def.desligar) : `${maiuscula(def.ligar)}${def.custo ? ` (${def.custo} PM)` : ""}`,
       estado: ligado ? maiuscula(def.ativo) : (itemEmUso(item) ? "Desligado" : "Equipe o item para usar"),
       gasto: !!def.umaPorCena && !ligado && limiteGasto(item, achado.reg.id, "cena")
     }];

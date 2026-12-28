@@ -19,14 +19,17 @@ import {
   receberRolagem, acaoDeMensagem, gastarFrenetica, alternarPiedosa
 } from "./automacoes.mjs";
 import { esc } from "./mensagens.mjs";
+import { ocultoParaMim } from "./identificacao.mjs";
 import { mensagensDeMunicao } from "./municao.mjs";
-import { acaoDeEncanto, botoesDaMagia, botoesDoAtaque, reacoesNoCartao, reacoesNoDano } from "./encantos-chat.mjs";
+import { acaoDeEncanto, botoesDaMagia, botoesDoAtaque, custoDoNimbico, reacoesNoCartao, reacoesNoDano } from "./encantos-chat.mjs";
+import { botoesDaPeca, notaDaPeca } from "./encantos-acao.mjs";
 import { venenoDaArma, rotuloDoVeneno, usarVeneno, notaDeCD } from "./veneno.mjs";
 
 export function aoRenderizarMensagem(mensagem, html) {
   const raiz = html instanceof HTMLElement ? html : html?.[0];
   if (!raiz?.querySelector) return;
   ligarAcoes(raiz);
+  custoDoNimbico(mensagem, raiz, botao);
   const card = raiz.querySelector(".chat-card.item-card");
   if (!card) return reacoesNoDano(mensagem, raiz, botao);
   notaDeCD(mensagem, card);
@@ -166,14 +169,17 @@ function decorarCartao(mensagem, card) {
   if (card.querySelector(".hayd-cartao-rodape")) return;
 
   const item = ator?.items?.get(card.dataset.itemId);
+  notaDaPeca(mensagem, card);
   if (!ator?.isOwner || !item) return;
+  if (item.type === "equipamento") return porRodape(card, botoesDaPeca(item, botao));
   if (item.type === "magia") return porRodape(card, botoesDaMagia(mensagem, item, botao));
   if (item.type !== "arma") return;
   // A munição disparada: os encantos dela também oferecem botões. Com a
   // mesma entrada nos dois, vale a da arma.
   const municao = nota?.id ? ator.items.get(nota.id) : null;
   if (!item.flags?.[MODULO] && !municao?.flags?.[MODULO]) return;
-  const fonte = key => (registroAtivo(item, key) ? item : (municao && registroAtivo(municao, key) ? municao : null));
+  // Item não identificado: o nome do botão entregaria o encanto ao jogador.
+  const fonte = key => [item, municao].find(i => i && !ocultoParaMim(i) && registroAtivo(i, key)) ?? null;
 
   const botoes = [];
 
@@ -186,7 +192,7 @@ function decorarCartao(mensagem, card) {
   if (veneno) botoes.push(botao("fa-solid fa-skull-crossbones", rotuloDoVeneno(veneno), () => usarVeneno(item)));
 
   // Conjuradora: dispara a magia guardada.
-  const conj = especialLigado("conjuradora") ? registroAtivo(item, "conjuradora") : null;
+  const conj = especialLigado("conjuradora") && fonte("conjuradora") === item ? registroAtivo(item, "conjuradora") : null;
   const magia = conj ? dadosDoItem(item).estado[conj.reg.id]?.magia : null;
   if (magia) {
     botoes.push(botao("fa-solid fa-wand-sparkles", `Disparar ${magia.dados?.name ?? "magia"}`,
@@ -210,7 +216,7 @@ function decorarCartao(mensagem, card) {
   // cartão do próprio ataque para não obrigar a voltar na ficha. Reutilizável
   // porque dá para subir mais de um ponto no mesmo turno (até o máximo, que
   // `gastarFrenetica` avisa quando é atingido).
-  const fren = especialLigado("frenetica") ? registroAtivo(item, "frenetica") : null;
+  const fren = especialLigado("frenetica") && fonte("frenetica") === item ? registroAtivo(item, "frenetica") : null;
   if (fren) {
     botoes.push(botao("fa-solid fa-fire-flame-curved", "Frenética — Gastar 1 PM",
       () => gastarFrenetica(item, fren.reg.id), { reutilizavel: true }));

@@ -20,8 +20,16 @@ const numero = v => Number(v) || 0;
  *   cena        vale até o fim da cena
  *   rodadas     vale até o começo do próximo turno do usuário
  *   umaPorCena  um uso por cena
+ *   primeiraRodada  acaba quando a rodada vira
  */
 export const USOS = {
+  polida: {
+    nome: "Polida", custo: 0, rodadas: 1, primeiraRodada: true, acao: "",
+    ligar: "ofuscar com o brilho", desligar: "encerrar o brilho", ativo: "+5 na Defesa",
+    icone: "fa-solid fa-gem", img: "icons/magic/light/explosion-star-glow-yellow.webp",
+    changes: [{ key: "system.attributes.defesa.bonus", value: "5" }],
+    feito: "O reflexo da luz atrapalha os inimigos: +5 na Defesa na primeira rodada de combate."
+  },
   alado: {
     nome: "Alado", custo: 2, sustentada: true, acao: "ação de movimento",
     ligar: "abrir as asas", desligar: "recolher as asas", ativo: "voo 12m",
@@ -50,6 +58,13 @@ export const USOS = {
     changes: [],
     feito: "O item parece uma roupa comum e mantém todas as propriedades."
   },
+  esmerico: {
+    nome: "Esmérico", custo: 1, sustentada: true, acao: "",
+    ligar: "proteger os aliados", desligar: "encerrar a proteção", ativo: "aliados protegidos",
+    icone: "fa-solid fa-gem", img: "icons/magic/defensive/shield-barrier-glowing-triangle-green.webp",
+    changes: [],
+    feito: "Um campo de energia esverdeada envolve os aliados em alcance curto: redução de ácido 10 e resistência a veneno +5."
+  },
   etereo: {
     nome: "Etéreo", custo: 3, rodadas: 1, umaPorCena: true, acao: "",
     ligar: "ficar incorpóreo", desligar: "voltar ao normal", ativo: "incorpóreo",
@@ -57,8 +72,119 @@ export const USOS = {
     changes: [],
     feito: "Incorpóreo por 1 rodada: só é afetado por efeitos mágicos ou por outras criaturas incorpóreas, atravessa objetos sólidos e tem Força nula.",
     aoAcabar: "Voltou ao normal. Se estiver dentro de um objeto sólido, é expelido e perde 1d12 PV a cada 1,5m."
+  },
+  caustica: {
+    nome: "Cáustica", custo: 2, cena: true, acao: "ação de movimento",
+    ligar: "gotejar ácido", desligar: "parar de gotejar ácido", ativo: "+1d4 de ácido nos ataques",
+    icone: "fa-solid fa-flask", img: "icons/magic/acid/dissolve-drip-droplet-smoke.webp",
+    // De uso: entra, já marcado, na janela de cada ataque.
+    changes: [{ key: "dano", value: "1d4[acido]" }], sistema: { onuse: true, attack: true, self: false },
+    feito: "O item goteja ácido: seus ataques causam +1d4 de ácido até o fim da cena."
+  },
+  incandescente: {
+    nome: "Incandescente", custo: 2, cena: true, acao: "ação de movimento",
+    ligar: "emitir labaredas", desligar: "apagar as labaredas", ativo: "labaredas",
+    icone: "fa-solid fa-fire", img: "icons/magic/fire/barrier-wall-flame-ring-yellow.webp",
+    changes: [], noTurno: { formula: "1d6", tipo: "fogo" },
+    feito: "Labaredas até o fim da cena: no início de cada turno seu, criaturas adjacentes sofrem 1d6 de fogo."
+  },
+  relampejante: {
+    nome: "Relampejante", custo: 2, cena: true, acao: "ação de movimento",
+    ligar: "gerar arcos voltaicos", desligar: "desfazer os arcos voltaicos", ativo: "arcos voltaicos",
+    icone: "fa-solid fa-bolt", img: "icons/magic/lightning/bolt-strike-blue.webp",
+    changes: [], revide: { formula: "2d6", tipo: "eletricidade" },
+    feito: "Arcos voltaicos até o fim da cena: quem o atacar corpo a corpo sofre 2d6 de eletricidade."
   }
 };
+
+/* ------------------------------------------------------------------ */
+/* Encantos de usar na hora (botão direito no item)                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Cada `opcoes` é uma linha do menu. O PM é gasto no clique, sem janela.
+ * `resistencia` e `atributo`: o teste pedido e o atributo da CD (vão no cartão).
+ * `curto`: sem alvos marcados, mira nos inimigos em alcance curto.
+ * `limite`: uma vez por rodada ou por cena (o módulo avisa no segundo uso).
+ * `feito`: o que sai no chat. Só com ele, o encanto gasta o PM e avisa a mesa.
+ * `levanta`: quem está com 0 PV ou menos volta para 1.
+ * `pergunta`: o custo é `custo` vezes o número respondido; `preco` é o texto dele no menu.
+ * `titulo`: complemento do nome na rolagem de dano. `{cd}` vira a CD de `atributo`.
+ */
+export const ACOES = {
+  assustador: { custo: 2, opcoes: ["onda de medo"], icone: "fa-solid fa-skull", resistencia: "Vontade evita", atributo: ["car"], curto: true },
+  hipnotico: { custo: 3, opcoes: ["luzes hipnóticas"], icone: "fa-solid fa-eye", resistencia: "Vontade evita", atributo: ["car"], curto: true },
+  reluzente: { custo: 2, opcoes: ["clarão de luz"], icone: "fa-solid fa-sun", resistencia: "Reflexos evita", atributo: ["car"], curto: true },
+  // O livro dá só a CD; o teste é escolha do Mestre.
+  densa: { custo: 2, opcoes: ["pesar sobre os inimigos"], icone: "fa-solid fa-weight-hanging", resistencia: "", atributo: ["for", "des"], curto: true, limite: "rodada" },
+  vortice: { custo: 1, opcoes: ["puxar uma criatura"], icone: "fa-solid fa-wind", resistencia: "Fortitude evita", atributo: ["for"] },
+  ciclonica: { custo: 1, opcoes: ["rajada de vento"], icone: "fa-solid fa-wind", resistencia: "Fortitude evita", atributo: ["for", "des"], limite: "rodada" },
+  cantante: { custo: 1, opcoes: ["inspirar aliados"], icone: "fa-solid fa-music" },
+  gelido: { custo: 2, opcoes: ["cobrir-se de gelo"], icone: "fa-solid fa-snowflake", pvTemp: 10 },
+  abissal: { custo: 1, opcoes: ["2d6 de ácido", "2d6 de fogo"], icone: "fa-solid fa-burst", dano: [["2d6", "acido"], ["2d6", "fogo"]], limite: "rodada" },
+  pristino: { custo: 2, opcoes: ["remover condição"], icone: "fa-solid fa-hand-sparkles", remove: ["doente", "enjoado", "envenenado"] },
+  flamejante: { custo: 2, opcoes: ["bola de fogo"], icone: "fa-solid fa-fire", dano: [["6d6", "fogo"]], limite: "rodada",
+    atributo: ["for", "des"], titulo: "bola de fogo, Reflexos CD {cd} reduz à metade", soMarcados: true },
+  replicante: { custo: 1, opcoes: ["devolver 2d6"], icone: "fa-solid fa-khanda", dano: [["2d6", ""]],
+    titulo: "e o dano que você sofreu diminui no mesmo tanto" },
+  astuto: { custo: 3, opcoes: ["detectar escondidos"], icone: "fa-solid fa-eye", limite: "rodada",
+    feito: "Detecta a presença e a localização de todas as criaturas escondidas ou invisíveis em alcance curto." },
+  zeloso: { custo: 1, opcoes: ["entrar na frente"], icone: "fa-solid fa-people-arrows", limite: "rodada",
+    feito: "Entra na frente de um aliado adjacente e vira o alvo do ataque no lugar dele." },
+  egide: { custo: 3, opcoes: ["ignorar um dano à distância"], icone: "fa-solid fa-shield", limite: "cena",
+    feito: "Ignora o dano do ataque à distância que acabou de sofrer." },
+  estigio: { custo: 5, opcoes: ["ficar com 1 PV"], icone: "fa-solid fa-heart-pulse", limite: "cena", levanta: true,
+    feito: "Uma vez por cena, ao ser reduzido a 0 PV, fica com 1 PV." },
+  resiliente: { custo: 1, opcoes: ["repetir a resistência"], icone: "fa-solid fa-rotate-left",
+    feito: "Repete o teste de resistência contra o atordoamento, a paralisia ou a petrificação que está sofrendo. Se passar, o efeito acaba. Uma vez por efeito." },
+  purificador: { custo: 2, opcoes: ["dar outra chance a um aliado"], icone: "fa-solid fa-hand-sparkles",
+    feito: "Um aliado em alcance curto repete o teste de resistência contra o efeito de medo ou mental que está sofrendo. Se passar, o efeito acaba. Uma vez por efeito." },
+  refletor: { custo: 1, opcoes: ["refletir a magia"], icone: "fa-solid fa-arrows-turn-to-dots", limite: "rodada",
+    preco: "o PM da magia", pergunta: "Quantos PM a magia custou?",
+    feito: "A magia volta contra quem a lançou, com a mesma CD e os mesmos efeitos." },
+  reflexiva: { custo: 1, opcoes: ["refletir a magia"], icone: "fa-solid fa-arrows-turn-to-dots", limite: "rodada",
+    preco: "1 PM por círculo", pergunta: "Qual é o círculo da magia?",
+    feito: "A magia volta contra quem a lançou, com a mesma CD e os mesmos efeitos." },
+  anulador: { custo: 3, opcoes: ["anular a magia"], icone: "fa-solid fa-ban", limite: "rodada",
+    preco: "3 PM por círculo", pergunta: "Qual é o círculo da magia?", feito: "A magia é anulada." },
+  nimbico: { custo: 1, opcoes: ["rolar dados de novo"], icone: "fa-solid fa-dice", preco: "1 PM por resultado par",
+    pergunta: "Quantos dos dados rolados de novo deram par?", feito: "Rolou de novo dados da magia e perde 1 PM por resultado par." },
+  pulverizante: { custo: 2, opcoes: ["desintegrar quem caiu"], icone: "fa-solid fa-burst",
+    feito: "A criatura reduzida a 0 PV pela magia vira pó, com tudo o que carregava, exceto itens mágicos." },
+  gargula: { custo: 2, opcoes: ["convocar a gárgula"], icone: "fa-solid fa-dragon", modelo: "gargula-combatente",
+    feito: "Uma pequena gárgula luta ao seu lado como parceiro combatente iniciante até o fim da cena." },
+  cuidadora: { custo: 2, opcoes: ["RD 10 contra um dano"], icone: "fa-solid fa-shield-halved", modelo: "cuidadora-rd", limite: "rodada",
+    feito: "RD 10 contra o próximo dano sofrido." }
+};
+
+/** Encantos e melhorias com dano próprio, para rolar pela linha embaixo do item: [formula, tipo]. */
+export const DANOS = {
+  relampejante: [Object.values(USOS.relampejante.revide)],
+  incandescente: [Object.values(USOS.incandescente.noTurno)],
+  abissal: ACOES.abissal.dano,
+  replicante: ACOES.replicante.dano,
+  flamejante: ACOES.flamejante.dano,
+  "espinhosa-armadura": [["@for", "perfuracao"]]
+};
+
+/** Com os ajustes do item por cima: [{ formula, tipo }]. */
+export const danosCom = (key, ajustes) => (DANOS[key] ?? [])
+  .map(([formula, tipo], i) => ({ formula: ajustes?.[i]?.formula || formula, tipo: ajustes?.[i]?.tipo ?? tipo }));
+
+/** Resultados pares entre os dados de uma rolagem (Nímbico). */
+export const dadosPares = rolagem => (rolagem?.dice ?? [])
+  .flatMap(d => d.results ?? []).filter(r => r.active !== false && r.result % 2 === 0).length;
+
+/** Linhas do menu e da aba: "Onda de medo (2 PM)". */
+export const rotulosDaAcao = key => (ACOES[key]?.opcoes ?? [])
+  .map(o => `${o} (${ACOES[key].preco ?? `${ACOES[key].custo} PM`})`);
+
+/** CD de um encanto: 10 + metade do nível + atributo (o maior, se houver escolha); na ameaça, a dela. */
+export function cdDoEncanto({ tipo, nivel, cd, atributos = {} }, quais = []) {
+  if (tipo === "npc") return Number(cd) || 10;
+  const valores = quais.map(a => Number(atributos[a]?.value) || 0);
+  return 10 + Math.floor((Number(nivel) || 0) / 2) + (valores.length ? Math.max(...valores) : 0);
+}
 
 /* ------------------------------------------------------------------ */
 /* Magias lançadas pelo item                                          */
@@ -68,6 +194,7 @@ export const USOS = {
 export const MAGIAS = {
   fantasmagorico: { magia: "Manto de Sombras", atributo: "" },
   arboreo: { magia: "Controlar Plantas", atributo: "sab" },
+  geomantico: { magia: "Controlar Terra", atributo: "car" },
   reanimador: { magia: "Curar Ferimentos", atributo: "sab" },
   luminescente: { magia: "Luz", atributo: "car" }
 };
@@ -75,10 +202,12 @@ export const MAGIAS = {
 /** O que já ter na ficha muda o encanto (tipo do item e nome). */
 export const CONHECE = {
   arboreo: { tipo: "magia", nome: "Controlar Plantas" },
+  geomantico: { tipo: "magia", nome: "Controlar Terra" },
   reanimador: { tipo: "magia", nome: "Curar Ferimentos" },
   luminescente: { tipo: "magia", nome: "Luz" },
   embusteiro: { tipo: "poder", nome: "Magia Discreta" },
-  inquisidor: { tipo: "poder", nome: "Devoto Fiel" }
+  inquisidor: { tipo: "poder", nome: "Devoto Fiel" },
+  majestoso: { tipo: "poder", nome: "Magias" }
 };
 
 /** Algum destes itens ({ type, name }) tem o poder ou a magia pedida? */
@@ -156,6 +285,9 @@ export function jaUsado(marcada, atual) {
 /* Linhas da janela de uso                                            */
 /* ------------------------------------------------------------------ */
 
+/** Tipos de dano que algum encanto de esotérico procura na magia. */
+const ELEMENTOS = ["fogo", "frio", "eletricidade"];
+
 /** Resumo de uma magia para decidir quais encantos oferecem algo. */
 export function resumoDaMagia(sistema = {}) {
   const tipos = (sistema.rolls ?? []).flatMap(r => (r.parts ?? [])
@@ -165,8 +297,12 @@ export function resumoDaMagia(sistema = {}) {
   return {
     divina: ["div", "uni"].includes(sistema.tipo),
     soDivina: sistema.tipo === "div",
+    arcana: ["arc", "uni"].includes(sistema.tipo),
     cura,
+    variavel: (sistema.rolls ?? []).some(x => (x.parts ?? []).some(p => /\dd\d/i.test(String(Array.isArray(p) ? p[0] : p)))),
     dano: !cura && (sistema.rolls ?? []).some(x => x.type === "dano" && x.parts?.length),
+    ...Object.fromEntries(ELEMENTOS.map(e => [e, !cura && tipos.some(([, t]) => t === e)])),
+    coneOuLinha: /(?<![a-zà-ú])(cone|linha)(?![a-zà-ú])/i.test(String(sistema.area ?? "")),
     resistencia: !!(String(r.txt ?? "").trim() || r.pericia)
   };
 }
@@ -186,6 +322,9 @@ export function linhaDaJanela(linha = {}, contexto = {}) {
   const aparece = todas(linha.se ?? []);
   return { aparece, marcada: aparece && !!linha.marcar?.length && todas(linha.marcar) };
 }
+
+/** Perícia → encanto que ignora a penalidade de armadura nela. */
+export const IGNORA_PENALIDADE = { acro: "acrobatico", furt: "sombrio" };
 
 /* ------------------------------------------------------------------ */
 /* Alcance                                                            */
@@ -267,15 +406,6 @@ export function custoContraMagia(key, { custo = 0, circulo = 0 } = {}) {
 
 /** PV temporários não acumulam: vale o maior. */
 export const maiorTemporario = (atual, novo) => Math.max(numero(atual), numero(novo));
-
-/** Qualidade do descanso (multiplicador de PV e PM por nível) uma categoria acima. */
-export function melhorarDescanso(modificador) {
-  const m = Number(modificador);
-  if (m === 0.5) return { valor: 1, nome: "normal" };
-  if (m === 1) return { valor: 2, nome: "confortável" };
-  if (m === 2) return { valor: 3, nome: "luxuosa" };
-  return null;
-}
 
 /**
  * Compacto: o que gravar em `espacos` e na lembrança do valor original.

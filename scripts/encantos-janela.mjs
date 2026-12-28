@@ -3,12 +3,13 @@
  * As linhas dos encantos na janela de uso. O sistema mostra todos os efeitos
  * de magia em toda magia; aqui as que não servem para a magia em questão
  * somem (Emergencial só na cura, Inquisidor só na divina com resistência) e
- * as que quase sempre valem já vêm marcadas.
+ * as que quase sempre valem já vêm marcadas. As de elemento (Inflamável,
+ * Chocante, Glacial) vêm marcadas só na magia do elemento delas.
  */
 
 import { MODULO } from "./catalogo.mjs";
-import { limiteGasto, marcarLimite, itemEmUso } from "./encantos-uso.mjs";
-import { linhaDaJanela, resumoDaMagia } from "./encantos-regras.mjs";
+import { encantoDoAtor, limiteGasto, marcarLimite, itemEmUso } from "./encantos-uso.mjs";
+import { IGNORA_PENALIDADE, condicaoCoberta, linhaDaJanela, resumoDaMagia } from "./encantos-regras.mjs";
 
 /** Reação de cura em andamento (Emergencial): a próxima janela já vem marcada. */
 let _reacao = null;
@@ -17,6 +18,15 @@ export async function comReacaoDeCura(ator, fn) {
   _reacao = ator.uuid;
   try { return await fn(); }
   finally { _reacao = null; }
+}
+
+/** Nova chance contra uma condição: o +5 do Resiliente ou do Purificador já vem marcado. */
+let _condicao = null;
+
+export async function comCondicao(ator, statuses, fn) {
+  _condicao = { ator: ator.uuid, statuses: [...(statuses ?? [])] };
+  try { return await fn(); }
+  finally { _condicao = null; }
 }
 
 /** Entre os alvos marcados há um aliado e um inimigo de quem lança? */
@@ -44,6 +54,7 @@ export function aoRenderizarDialogoUso(app, html) {
 
   const contexto = {
     ...resumoDaMagia(item.system),
+    corpoACorpo: item.type === "arma" && item.system.proposito !== "disparo",
     aliadoEInimigo: aliadoEInimigo(ator),
     reacaoDeCura: _reacao === ator.uuid
   };
@@ -56,12 +67,32 @@ export function aoRenderizarDialogoUso(app, html) {
     nossos = true;
     garantirCusto(campo, id);
     if (m.linha) prepararLinha(campo, m, donoDoEfeito(efeito, ator), contexto);
+    if (item.type === "pericia" && _condicao?.ator === ator.uuid && condicaoCoberta(m.key, _condicao.statuses)
+      && campo.closest("li")?.style.display !== "none") campo.checked = true;
   }
   if (!nossos) return;
   const custo = () => mostrarCusto(form, Number(item.system.ativacao?.custo ?? item.system.custo) || 0);
   custo();
   // O sistema recalcula a cada clique; a conta certa entra logo depois.
   form.addEventListener("click", custo);
+}
+
+/**
+ * Acrobático e Sombrio: a linha "Penalidade de armadura" do T20 Hayd GMTools
+ * vem desmarcada na perícia do encanto. Espera a vez dos outros módulos, porque
+ * a linha pode entrar depois deste.
+ */
+export function dispensarPenalidade(app, html) {
+  const item = app?.item;
+  const key = item?.type === "pericia" && IGNORA_PENALIDADE[item.id];
+  if (!key || app._haydPenalidade || !encantoDoAtor(item.actor, key)) return;
+  app._haydPenalidade = true;
+  queueMicrotask(() => {
+    const caixa = (html?.[0] ?? html)?.querySelector?.(".t20g-penalidade input[type=checkbox]");
+    if (!caixa?.checked) return;
+    caixa.checked = false;
+    caixa.dispatchEvent(new Event("change", { bubbles: true }));
+  });
 }
 
 function prepararLinha(campo, m, dono, contexto) {
@@ -73,7 +104,7 @@ function prepararLinha(campo, m, dono, contexto) {
     if (caixa) campo.checked = false;
     return;
   }
-  if (caixa && marcada) campo.checked = true;
+  if (caixa && (marcada || m.linha.exata)) campo.checked = marcada;
   const limite = m.linha.umaPorCena ? "cena" : m.linha.umaPorRodada ? "rodada" : "";
   if (limite && limiteGasto(dono, m.entradaId, limite)) {
     campo.checked = false;

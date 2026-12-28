@@ -4,6 +4,10 @@
  * aba do módulo, registra homebrews e liga as automações de uso.
  */
 
+import { somarCdDaFicha, zerarBonusDeCdVazio } from "./cd-da-ficha.mjs";
+import { corrigirPenalidade } from "./penalidade.mjs";
+import { melhorarFortificacao } from "./fortificacao.mjs";
+import { aoRenderizarFichaAtor as danoDosItens } from "./encantos-dano.mjs";
 import './hayd-ui-base.mjs';
 import { MODULO } from "./catalogo.mjs";
 import * as catalogo from "./catalogo.mjs";
@@ -12,13 +16,15 @@ import * as automacoes from "./automacoes.mjs";
 import { aoRenderizarFichaItem } from "./aba.mjs";
 import { registrarHomebrew, abrirGerenciadorHomebrew, obterHomebrews } from "./homebrew.mjs";
 import { registrarEditor, abrirEditor, obterOverrides } from "./editor.mjs";
-import { opcoesMenuContexto, carregarAlquimico, descarregarAlquimico } from "./alquimica.mjs";
+import { opcoesMenuAcoes } from "./encantos-acao.mjs";
+import { opcoesMenuContexto, carregarAlquimico, descarregarAlquimico, limparDosesTemporarias } from "./alquimica.mjs";
 import { aoRenderizarMensagem } from "./chat.mjs";
 import { opcoesMenuVeneno } from "./veneno.mjs";
+import { opcoesMenu as opcoesMenuBalistico } from "./balistico.mjs";
 import { registrarEnvoltorios } from "./rolagem.mjs";
 import * as municao from "./municao.mjs";
 import * as badges from "./badges.mjs";
-import { opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
+import { ocultoParaMim, opcoesMenuIdentificacao, aoRenderizarFichaItemOculta, aoRenderizarMensagemIdentificacao } from "./identificacao.mjs";
 import * as escudoArma from "./escudo-arma.mjs";
 import * as condicao from "./condicao.mjs";
 import * as encantosUso from "./encantos-uso.mjs";
@@ -26,10 +32,14 @@ import * as encantosFicha from "./encantos-ficha.mjs";
 import * as encantosChat from "./encantos-chat.mjs";
 import * as encantosJanela from "./encantos-janela.mjs";
 import { itemDeMenu } from "./versao.mjs";
-import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema } from "./versao.mjs";
+import { ehV14, aguardarMigracaoDoSistema, corrigirSupressaoDoSistema, protegerCondicoes } from "./versao.mjs";
 
 Hooks.once("init", () => {
   console.log(`${MODULO} | Inicializando — Itens Superiores e Mágicos`);
+  somarCdDaFicha(CONFIG.Item.dataModels);
+  zerarBonusDeCdVazio(CONFIG.Item.dataModels);
+  Hooks.on("applyActiveEffect", melhorarFortificacao);
+  corrigirPenalidade(CONFIG.Actor.dataModels);
 
   registrarHomebrew();
   registrarEditor();
@@ -72,12 +82,11 @@ Hooks.once("setup", () => {
     try { corrigirSupressaoDoSistema(); }
     catch (err) { console.error(`${MODULO} | Falha ao corrigir a supressão de efeitos`, err); }
   }
+  protegerCondicoes(); // só tem efeito no Tormenta20 1.5
   try { registrarEnvoltorios(); }
   catch (err) { console.error(`${MODULO} | Falha ao ligar as automações de rolagem`, err); }
   try { automacoes.registrarEnvoltoriosDeAtor(); }
   catch (err) { console.error(`${MODULO} | Falha ao ligar as automações do ator`, err); }
-  try { encantosFicha.registrarDescanso(); }
-  catch (err) { console.error(`${MODULO} | Falha ao ligar o Aconchegante`, err); }
 });
 
 Hooks.once("ready", () => {
@@ -109,6 +118,9 @@ Hooks.once("ready", () => {
   if (mod) mod.api = api;
   globalThis.t20HaydItens = api;
   console.log(`${MODULO} | Pronto. API em game.modules.get("${MODULO}").api`);
+
+  limparDosesTemporarias().catch(err =>
+    console.error(`${MODULO} | Falha ao limpar doses temporárias`, err));
 
   // Escudos que já estavam nas fichas ganham a arma vinculada (Mestre).
   escudoArma.criarArmasQueFaltam().catch(err =>
@@ -179,8 +191,9 @@ Hooks.once("ready", () => {
  *   6 — título pelo tipo (Melhoria/Encanto/Material Especial), nome na descrição
  *   7 — passivos e temporários: "Melhoria: Guarda", descrição só com o efeito
  *   8 — Lancinante vira um efeito na arma (system.identifier "lancinating")
+ *   9 — a linha principal diz só o que ela faz; a parte ativa tem a sua
  */
-const VERSAO_DADOS = 8;
+const VERSAO_DADOS = 9;
 
 /** Itens gerenciados do mundo: soltos, nas fichas e nos tokens não vinculados. */
 function itensGerenciados() {
@@ -194,7 +207,7 @@ function itensGerenciados() {
   return itens;
 }
 
-const VERSAO_ENCANTOS = 1;
+const VERSAO_ENCANTOS = 8;
 
 async function refazerEncantos() {
   if (game.user !== game.users.activeGM || game.settings.get(MODULO, "versaoEncantos") >= VERSAO_ENCANTOS) return;
@@ -270,6 +283,12 @@ Hooks.on("renderActorSheet", (app, html) => {
   catch (err) { console.error(`${MODULO} | Falha ao mostrar a munição na ficha`, err); }
 });
 
+/* Dano próprio dos itens (Relampejante, Abissal…), na linha de baixo deles. */
+Hooks.on("renderActorSheet", (app, html) => {
+  try { danoDosItens(app, html); }
+  catch (err) { console.error(`${MODULO} | Falha ao mostrar o dano dos itens na ficha`, err); }
+});
+
 /* Badges de material, melhorias e encantos nas listas da ficha do sistema e no chat. */
 Hooks.on("renderActorSheet", (app, html) => {
   try { badges.aoRenderizarFichaAtor(app, html); }
@@ -293,12 +312,18 @@ Hooks.on("deleteItem", (item, options, userId) => municao.aoApagarItem(item, use
 
 /* Menu de contexto (Injeção Alquímica, Injetora, Conjuradora, veneno) nas fichas. */
 Hooks.on("tormenta20.getItemToggleContextOptions", (item, menuItems) => {
-  try { opcoesMenuContexto(item, menuItems); }
+  // Item não identificado: o nome das opções entregaria os encantos ao jogador.
+  const oculto = ocultoParaMim(item);
+  try { if (!oculto) opcoesMenuContexto(item, menuItems); }
   catch (err) { console.error(`${MODULO} | Falha no menu de contexto`, err); }
+  try { if (!oculto) opcoesMenuAcoes(item, menuItems); }
+  catch (err) { console.error(`${MODULO} | Falha no menu dos encantos`, err); }
   try { opcoesMenuVeneno(item, menuItems); }
   catch (err) { console.error(`${MODULO} | Falha no menu de veneno`, err); }
   try { opcoesMenuIdentificacao(item, menuItems, itemDeMenu); }
   catch (err) { console.error(`${MODULO} | Falha no menu de identificação`, err); }
+  try { if (!oculto) opcoesMenuBalistico(item, menuItems); }
+  catch (err) { console.error(`${MODULO} | Falha no menu do escudo balístico`, err); }
   try { escudoArma.opcoesMenu(item, menuItems, itemDeMenu); }
   catch (err) { console.error(`${MODULO} | Falha no menu do escudo`, err); }
   try { condicao.opcoesMenu(item, menuItems, itemDeMenu); }
@@ -353,6 +378,8 @@ Hooks.on("preCreateChatMessage", (mensagem, dados, opcoes, userId) =>
   tentar("Falha ao marcar a mensagem", () => encantosChat.aoPreCriarMensagem(mensagem, userId, municao.municaoDaArma)));
 Hooks.on("renderAbilityUseDialog", (app, html) =>
   tentar("Falha nas linhas da janela de uso", () => encantosJanela.aoRenderizarDialogoUso(app, html)));
+Hooks.on("renderAbilityUseDialog", (app, html) =>
+  tentar("Falha ao dispensar a penalidade de armadura", () => encantosJanela.dispensarPenalidade(app, html)));
 
 /* Disparo da Conjuradora: a janela de uso abre já configurada. */
 Hooks.on("renderAbilityUseDialog", (app, html) => {

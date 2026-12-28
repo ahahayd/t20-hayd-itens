@@ -7,7 +7,7 @@ globalThis.CONFIG = { T20: { pericias: {
   luta: { label: "Luta" }, acro: { label: "Acrobacia" }, atle: { label: "Atletismo" }
 } } };
 globalThis.game = { release: { generation: 13 } };
-const { ENCANTOS, MODULO, montarEfeitosAE, categoriasDoItem } = await import("../scripts/catalogo.mjs");
+const { ENCANTOS, MATERIAIS, MELHORIAS, MODULO, montarEfeitosAE, categoriasDoItem } = await import("../scripts/catalogo.mjs");
 
 const ITENS = {
   armadura: { type: "equipamento", system: { tipo: "leve" } },
@@ -24,7 +24,7 @@ test("situação: os bônus nascem desmarcados e só nas perícias certas", () =
     enraizada: [["Luta"], ["Fortitude", "Reflexos", "Vontade"]], resiliente: [["Fortitude", "Reflexos", "Vontade"]],
     purificador: [["Fortitude", "Reflexos", "Vontade"]] };
   for (const [key, pericias] of Object.entries(casos)) {
-    const efeitos = efeitosDe(key, "armadura");
+    const efeitos = efeitosDe(key, "armadura").filter(e => !e.flags.tormenta20.attack);
     assert.deepEqual(efeitos.map(e => e.flags.tormenta20.items.split(";")), pericias, key);
     for (const e of efeitos) {
       assert.equal(e.disabled, true, `${key} deve vir desmarcado`);
@@ -32,7 +32,14 @@ test("situação: os bônus nascem desmarcados e só nas perícias certas", () =
       assert.equal(e.flags[MODULO].alvo, "ator");
     }
   }
-  assert.equal(efeitosDe("enraizada", "armadura")[1].flags.tormenta20.custo, "2");
+  assert.equal(efeitosDe("enraizada", "armadura").at(-1).flags.tormenta20.custo, "2");
+  // Contra manobra, a opção também está no ataque corpo a corpo.
+  for (const [key, valor] of [["enraizada", "5"], ["escorregadio", "10"]]) {
+    const [noAtaque, ...resto] = efeitosDe(key, "armadura").filter(e => e.flags.tormenta20.attack);
+    assert.ok(noAtaque && !resto.length && noAtaque.disabled, key);
+    assert.deepEqual(noAtaque.changes.map(c => [c.key, c.value]), [["ataque", valor]]);
+    assert.deepEqual(noAtaque.flags[MODULO].linha, { se: ["corpoACorpo"] });
+  }
 });
 
 test("situação: a linha da magia só aparece onde serve", () => {
@@ -55,14 +62,56 @@ test("situação: a linha da magia só aparece onde serve", () => {
   assert.ok(!R.magiaBenefica(plantas));
 });
 
+test("encantos de elemento se marcam só na magia do elemento", () => {
+  const magia = (tipo, area = "") => R.resumoDaMagia({ tipo: "arc", area, rolls: [{ type: "dano", parts: [["6d6", tipo]] }], resistencia: {} });
+  const inflamavel = { se: ["dano"], marcar: ["fogo"], exata: true };
+  assert.deepEqual(R.linhaDaJanela(inflamavel, magia("fogo")), { aparece: true, marcada: true });
+  assert.deepEqual(R.linhaDaJanela(inflamavel, magia("frio")), { aparece: true, marcada: false });
+  assert.deepEqual(R.linhaDaJanela(inflamavel, magia("curapv")), { aparece: false, marcada: false });
+  assert.equal(magia("fogo", "cone de 9m").coneOuLinha, true);
+  assert.equal(magia("fogo", "Linha").coneOuLinha, true);
+  assert.equal(magia("fogo", "esfera com 6m de raio").coneOuLinha, false);
+});
+
+test("resistência a X: opção nas três resistências, nunca bônus fixo", () => {
+  const casos = { abascanto: "5", abencoado: "5", esmerico: "5", pristino: "5" };
+  const tres = "Fortitude;Reflexos;Vontade";
+  const confere = (efeitos, valor, nome) => {
+    assert.ok(!efeitos.some(e => e.changes.some(c => c.key === "system.modificadores.pericias.resistencia")), nome);
+    const [e, ...resto] = efeitos.filter(e => e.flags.tormenta20.skill);
+    assert.ok(e && !resto.length, nome);
+    assert.equal(e.flags.tormenta20.items, tres);
+    assert.equal(e.disabled, true);
+    assert.deepEqual([e.changes[0].key, e.changes[0].value], ["roll", valor]);
+  };
+  for (const [key, valor] of Object.entries(casos)) confere(efeitosDe(key, "armadura"), valor, key);
+  const material = (key, variante, item) => montarEfeitosAE(key, { tipo: "material", ...MATERIAIS[key] }, "id1",
+    { name: "Peça", uuid: "Actor.a.Item.b", flags: {}, ...ITENS[item] }, { variante });
+  confere(material("madeira-tollon", "escudo", "escudo"), "2", "Tollon");
+  confere(material("cristal-de-sol", "armaduraLeve", "armadura"), "kh", "Cristal de Sol");
+});
+
+test("CD de situação: opção nas magias e poderes, desmarcada; Imaculado só nos poderes dele", () => {
+  const roupa = { name: "Peça", uuid: "Actor.a.Item.b", flags: {}, type: "equipamento", system: { tipo: "traje" } };
+  for (const [key, def] of [["autoritario", ENCANTOS.autoritario], ["insinuante", ENCANTOS.insinuante], ["deslumbrante", MELHORIAS.deslumbrante]]) {
+    const e = montarEfeitosAE(key, def, "id1", roupa).find(e => e.changes.some(c => c.key === "cd"));
+    assert.ok(e.disabled && e.flags.tormenta20.spell && e.flags.tormenta20.power, key);
+  }
+  const imaculado = montarEfeitosAE("imaculado", ENCANTOS.imaculado, "id1", roupa).find(e => e.changes[0].key === "cd");
+  assert.equal(imaculado.disabled, false);
+  assert.equal(imaculado.flags.tormenta20.items, "Aparência Inofensiva;Presença Aristocrática");
+});
+
 /* ── Família 2: usos com PM e duração ── */
 
 test("usos: cada encanto de ligar tem custo, duração e fim", () => {
-  assert.deepEqual(Object.keys(R.USOS).sort(), ["alado", "ancorada", "animado", "etereo", "ilusorio"]);
+  assert.deepEqual(Object.keys(R.USOS).sort(), 
+    ["alado", "ancorada", "animado", "caustica", "esmerico", "etereo", "ilusorio", "incandescente", "polida", "relampejante"]);
   for (const [key, def] of Object.entries(R.USOS)) {
-    assert.equal(ENCANTOS[key].especial, key);
-    assert.equal(ENCANTOS[key].nome, def.nome);
-    assert.ok(def.custo > 0);
+    const entrada = ENCANTOS[key] ?? MELHORIAS[key];
+    assert.equal(entrada.especial, key);
+    assert.equal(entrada.nome, def.nome);
+    assert.ok(def.custo > 0 || key === "polida");
   }
   assert.ok(R.USOS.alado.sustentada && R.USOS.ancorada.sustentada && R.USOS.animado.cena && R.USOS.etereo.umaPorCena);
 });
@@ -165,22 +214,20 @@ test("Compacto guarda e devolve os espaços", () => {
   assert.equal(R.espacosDoCompacto({ ligado: false, espacos: 1 }), null);
 });
 
-test("Aconchegante sobe uma categoria e para no luxuoso", () => {
-  assert.equal(R.melhorarDescanso(0.5).valor, 1);
-  assert.equal(R.melhorarDescanso(1).valor, 2);
-  assert.equal(R.melhorarDescanso(2).valor, 3);
-  assert.equal(R.melhorarDescanso(3), null);
+test("Acrobático e Sombrio dispensam a penalidade só na perícia deles", () => {
+  assert.deepEqual(R.IGNORA_PENALIDADE, { acro: "acrobatico", furt: "sombrio" });
+  for (const key of Object.values(R.IGNORA_PENALIDADE)) assert.equal(ENCANTOS[key].especial, key);
 });
 
 /* ── O catálogo inteiro ── */
 
-test("nenhum dos 31 encantos ficou só no texto", () => {
+test("nenhum desses encantos ficou só no texto", () => {
   const chaves = ["arremesso", "cacadora", "veloz", "brumosa", "alado", "animado", "escorregadio", "fantasmagorico",
     "ilusorio", "refletor", "zeloso", "ancorada", "arboreo", "egide", "enraizada", "etereo", "luminescente", "purificador",
     "reanimador", "resiliente", "abafador", "caridoso", "embusteiro", "emergencial", "encadeado", "incriminador",
-    "inquisidor", "retaliador", "sanguessuga", "traicoeiro", "aconchegante", "compacto"];
+    "inquisidor", "retaliador", "sanguessuga", "traicoeiro", "compacto"];
   for (const k of chaves) assert.ok(ENCANTOS[k].especial === k || ENCANTOS[k].efeitos.length, k);
-  for (const k of ["ligeira", "ligeiro", "prontidao", "imperioso", "insistente", "fortificado"]) assert.ok(ENCANTOS[k].nota, k);
+  for (const k of ["aconchegante", "ligeira", "ligeiro", "prontidao", "imperioso", "insistente", "fortificado"]) assert.ok(ENCANTOS[k].nota, k);
 });
 
 test("v14: preso a um nome, o efeito não vale para o tipo inteiro", async () => {
@@ -191,4 +238,63 @@ test("v14: preso a um nome, o efeito não vale para o tipo inteiro", async () =>
   assert.deepEqual(uso({ spell: true, items: "Luz" }).types, []);
   assert.deepEqual(uso({ spell: true }).types, ["spell"]);
   assert.deepEqual(uso({ skill: true, items: "Luta" }).types, ["skill"]);
+});
+
+test("v14: cada linha da janela diz só o que ela faz", async () => {
+  const antes = globalThis.game;
+  globalThis.game = { release: { generation: 14 } };
+  globalThis.CONFIG = { T20: { pericias: { ladi: { label: "Ladinagem" } } } };
+  const { montarEfeitosAE, MELHORIAS } = await import("../scripts/catalogo.mjs");
+  const arma = { type: "arma", name: "Adaga", uuid: "Item.a", system: {} };
+  const texto = (key, def) => montarEfeitosAE(key, { tipo: "encanto", ...def }, "e1", arma)
+    .map(e => e.description.replace(/<[^>]+>/g, ""));
+  const eletrica = texto("eletrica", ENCANTOS.eletrica);
+  assert.equal(eletrica[0], "Elétrica: +1d6 de eletricidade.");
+  assert.match(eletrica[1], /^Elétrica — Raio secundário: /);
+  // Entrada de um efeito só continua com o benefício inteiro.
+  assert.match(texto("anticriatura", ENCANTOS.anticriatura)[0], /^Anticriatura/);
+  assert.equal(texto("discreto", MELHORIAS.discreto)[0], "Discreto — Ocultar arma: +5 em Ladinagem para ocultar Adaga.");
+  globalThis.game = antes;
+});
+
+/* ── Armaduras e escudos: ações da peça ── */
+
+test("botão direito: quem se ativa por ele não ocupa a janela de uso nem a de ataque", () => {
+  for (const [key, def] of Object.entries(R.ACOES)) {
+    assert.equal(ENCANTOS[key].especial, key);
+    assert.ok(def.custo > 0 && def.opcoes.length && def.icone, key);
+    assert.ok(!efeitosDe(key, "armadura").some(e => e.flags.tormenta20.custo), `${key} sai pelo menu`);
+    if (def.modelo) assert.ok(efeitosDe(key, "armadura").some(e => e.flags[MODULO].modelo === def.modelo), key);
+    else if (!def.pvTemp && !def.dano && !def.remove && !def.feito) {
+      const [acao, ...resto] = montarEfeitosAE(key, ENCANTOS[key], "id1", { name: "Peça", uuid: "Actor.a.Item.b", flags: {}, ...ITENS.armadura }, { acoes: true });
+      assert.ok(acao && !resto.length, key);
+      assert.equal(acao.flags.tormenta20.custo, String(def.custo), `${key}: custo do menu e do cartão`);
+    }
+  }
+  assert.deepEqual(R.rotulosDaAcao("abissal"), ["2d6 de ácido (1 PM)", "2d6 de fogo (1 PM)"]);
+  assert.deepEqual(R.rotulosDaAcao("anulador"), ["anular a magia (3 PM por círculo)"]);
+  assert.ok(Object.values(R.ACOES).every(d => !d.pergunta === !d.preco), "custo perguntado precisa do texto no menu");
+  for (const key of Object.keys(R.USOS).filter(k => ENCANTOS[k])) {
+    assert.equal(ENCANTOS[key].especial, key);
+    assert.ok(!efeitosDe(key, "armadura").some(e => e.flags.tormenta20.custo), `${key} se liga pelo botão, não pela janela`);
+  }
+});
+
+test("CD do encanto: metade do nível mais o melhor atributo; na ameaça, a dela", () => {
+  const atributos = { for: { value: 4 }, des: { value: 2 }, car: { value: -1 } };
+  assert.equal(R.cdDoEncanto({ tipo: "character", nivel: 7, atributos }, ["for", "des"]), 17);
+  assert.equal(R.cdDoEncanto({ tipo: "character", nivel: 7, atributos }, ["car"]), 12);
+  assert.equal(R.cdDoEncanto({ tipo: "npc", cd: 24, atributos }, ["car"]), 24);
+});
+
+test("dano próprio: o ajuste do item vale por cima do padrão", () => {
+  assert.deepEqual(R.danosCom("relampejante"), [{ formula: "2d6", tipo: "eletricidade" }]);
+  assert.deepEqual(R.danosCom("abissal", [{ formula: "3d6", tipo: "frio" }]), [{ formula: "3d6", tipo: "frio" }, { formula: "2d6", tipo: "fogo" }]);
+  assert.deepEqual(R.danosCom("abissal", []).map(d => d.tipo), ["acido", "fogo"]);
+});
+
+test("Nímbico: 1 PM por resultado par", () => {
+  const dado = (...ns) => ({ results: ns.map(result => ({ result, active: true })) });
+  assert.equal(R.dadosPares({ dice: [dado(1, 2, 4), dado(10, 7)] }), 3);
+  assert.equal(R.dadosPares({ dice: [] }), 0);
 });

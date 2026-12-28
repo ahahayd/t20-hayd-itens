@@ -199,7 +199,7 @@ label.hayd-carga-linha { cursor: pointer; }
 .hayd-itens-lista img { flex: 0 0 auto; border: none; }
 .hayd-itens-lista small { opacity: 0.75; }
 .hayd-itens-acoes { display: flex; gap: 4px; margin-top: 6px; }
-.hayd-itens-acoes button { flex: 1; cursor: pointer; }
+.hayd-itens-acoes button { flex: 1 1 auto; white-space: nowrap; cursor: pointer; }
 .hayd-cartao-rodape { gap: 3px; }
 .hayd-cartao-btn {
   display: flex;
@@ -234,7 +234,12 @@ label.hayd-carga-linha { cursor: pointer; }
 .hayd-fieldset { border: 1px solid rgba(128, 128, 128, 0.35); padding: 6px 8px; margin-bottom: 6px; }
 .hayd-fieldset legend { font-size: 0.85em; padding: 0 4px; }
 .hayd-linha-efeito { display: flex; gap: 4px; margin-bottom: 4px; }
-.hayd-linha-efeito input[type="text"]:first-child { flex: 1; }
+/* O tema dá width: 100% aos campos: sem base própria, os de texto sumiam ao lado da lista. */
+.hayd-linha-efeito > * { min-width: 0; }
+.hayd-linha-efeito > select { flex: 1 1 40%; }
+.hayd-linha-efeito > input[type="text"] { flex: 1 1 60%; }
+.hayd-linha-efeito > input[name^="efValor"] { flex: 0 0 110px; }
+.hayd-linha-efeito > input[name^="efCusto"] { flex: 0 0 56px; }
 .hayd-cats { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
 .hayd-hb-gerenciador { max-height: 380px; overflow-y: auto; }
@@ -374,6 +379,12 @@ label.hayd-carga-linha { cursor: pointer; }
 .hayd-ameaca .hayd-municao-li .hayd-municao-nome:hover span { color: #fff; }
 .hayd-ameaca .hayd-municao-li .hayd-municao-ejetar:hover { background: var(--ha-acento-bg-forte); }
 
+/* Dano próprio do item: a mesma linha, com um botão por dano. */
+.hayd-dano-linha { flex-wrap: wrap; }
+.hayd-dano-linha .hayd-municao-nome { cursor: default; }
+.hayd-ficha .hf-item .hayd-dano-linha .hayd-municao-nome:hover span { color: inherit; }
+.hayd-dano-linha .hayd-municao-recarregar { padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; }
+
 /* Menu de recarga: base visual da família, ancorado no botão. */
 .hayd-municao-menu.hayd-ui {
   position: fixed;
@@ -408,6 +419,8 @@ label.hayd-carga-linha { cursor: pointer; }
 .hayd-municao-menu.hayd-ui .hayd-municao-menu-vazio { margin: 0; padding: 10px; color: var(--t20g-ink-3); }
 
 /* Chat: munição gasta no disparo (herda a cor do cartão). */
+.hayd-peca-nota { margin: 4px 0; font-size: 0.9em; line-height: 1.35; }
+.hayd-peca-nota p { margin: 0; }
 .hayd-municao-nota { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 0.85em; }
 .hayd-municao-nota img { flex: 0 0 20px; width: 20px; height: 20px; border: none; }
 

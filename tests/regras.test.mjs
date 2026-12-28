@@ -4,7 +4,8 @@ import {
   normalizarNome, acharSugestao, preencherMarcadores, temMarcadores,
   separarNumeroTipado, subirPassos, dadosAssassina, agravarSangramento,
   limitar, custoDeConjuracao, aplicacoesDoFormulario, temFormulario, houveDano,
-  capacidadePadrao, disparosNaRecarga, impressao} from "../scripts/regras.mjs";
+  capacidadePadrao, disparosNaRecarga, impressao, primeiraFrase, nomearDadoDaArma
+} from "../scripts/regras.mjs";
 
 const PASSOS = [
   ["1", "1d2", "1d3", "1d4", "1d6", "1d8", "1d10", "1d12", "3d6", "4d6", "4d8", "4d10", "4d12"],
@@ -118,4 +119,25 @@ test("recarga limitada pela capacidade e pelo estoque", () => {
 test("impressão muda junto com o texto", () => {
   assert.equal(impressao("abc"), impressao("abc"));
   assert.notEqual(impressao("abc"), impressao("abd"));
+});
+
+test("resumo do aprimoramento fica na primeira frase", () => {
+  assert.equal(primeiraFrase("aumenta o dano em +2d6."), "aumenta o dano em +2d6");
+  assert.equal(primeiraFrase("muda a duração para cena. Em vez do normal, cria uma esfera."), "muda a duração para cena");
+  assert.equal(primeiraFrase("esfera com 1,5m de diâmetro"), "esfera com 1,5m de diâmetro");
+  const longo = primeiraFrase("palavra ".repeat(40));
+  assert.ok(longo.length <= 111 && longo.endsWith("palavra…"));
+});
+
+test("o dado da arma leva o nome dela, e os bônus e o ataque ficam como estão", () => {
+  const rolls = [
+    { type: "ataque", parts: [["1d20", "", ""]] },
+    { type: "dano", parts: [["1d6", "impacto", ""], ["@for", "", ""], ["2", "impacto", "Broquel"]] },
+    { type: "dano", parts: [] }
+  ];
+  const original = rolls[1].parts[0];
+  nomearDadoDaArma(rolls, "Broquel");
+  assert.deepEqual(rolls[1].parts, [["1d6", "impacto", "Broquel"], ["@for", "", ""], ["2", "impacto", "Broquel"]]);
+  assert.equal(original[2], "", "não mexe no dado gravado");
+  assert.deepEqual(rolls[0].parts, [["1d20", "", ""]]);
 });

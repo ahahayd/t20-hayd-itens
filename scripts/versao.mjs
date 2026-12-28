@@ -213,6 +213,23 @@ export function aguardarMigracaoDoSistema() {
 }
 
 /**
+ * Tormenta20 1.5: usar um item com a mudança `condicao` apaga o `id` da condição
+ * em `CONFIG.statusEffects` (o sistema cria o efeito com o próprio objeto da
+ * lista): ela some da paleta do token até recarregar. Quem lê recebe uma cópia.
+ * O T20 Hayd GMTools faz o mesmo; vale a que chegar primeiro.
+ */
+export function protegerCondicoes(api = game.tormenta20) {
+  const originais = api?.conditions;
+  if (!originais || api._haydCondicoes) return;
+  const copias = {};
+  for (const [id, condicao] of Object.entries(originais)) {
+    Object.defineProperty(copias, id, { enumerable: true, get: () => foundry.utils.deepClone(condicao) });
+  }
+  api.conditions = copias;
+  api._haydCondicoes = true;
+}
+
+/**
  * Contorno para o Tormenta20 1.6.2/1.6.3: ActiveEffectT20#isSuppressed
  * guarda o primeiro `true` para sempre (`if (this.#suppressed) return …`),
  * então um efeito de arma/armadura suprimido por estar desequipado continua

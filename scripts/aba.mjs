@@ -17,22 +17,29 @@ import {
 import {
   dadosDoItem, ehMunicao, ehMagico, definirMagico, calcularPreco, definirPrecoBase,
   adicionarEntrada, adicionarMaterial, removerEntrada, atualizarCustoMaterial,
-  alternarEntrada, definirAlvos, definirVariante, nomesParaEscolha, registroPorId, MAX_FRENETICA
+  alternarEntrada, definirAlvos, definirPericia, definirVariante, nomesParaEscolha, registroPorId, MAX_FRENETICA
 } from "./efeitos.mjs";
 import { abrirGerenciadorHomebrew } from "./homebrew.mjs";
 import { ocultoParaMim } from "./identificacao.mjs";
 import { avisoDaAba } from "./escudo-arma.mjs";
+import { MAX_BALAS, cargaDoEscudo, recarregarEscudo } from "./balistico.mjs";
 import { carregarAlquimico, descarregarAlquimico, carregarInjetora, descarregarInjetora } from "./alquimica.mjs";
 import {
   carregarConjuradora, descartarConjuradora, dispararConjuradora,
   ativarDancarina, desativarDancarina, gastarFrenetica, ajustarFrenetica, alternarPiedosa
 } from "./automacoes.mjs";
 import { alternarUso, usosDoItem } from "./encantos-uso.mjs";
+import { acoesDoItem, usarAcao } from "./encantos-acao.mjs";
 import { painelPassivo } from "./encantos-ficha.mjs";
 import { acharSugestao, capacidadePadrao } from "./regras.mjs";
 import { usaMunicao, definirCapacidade } from "./municao.mjs";
 
 const ABA_ID = "hayd-itens";
+
+/** Perícias do sistema em ordem alfabética, com a escolhida marcada. */
+const opcoesDePericia = escolhida => Object.entries(CONFIG?.T20?.pericias ?? {})
+  .map(([key, v]) => ({ key, rotulo: v.label ?? key, sel: key === escolhida }))
+  .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
 
 /**
  * Adiciona uma entrada; se ela exige escolha de perícia (Aprimorado,
@@ -42,11 +49,7 @@ const ABA_ID = "hayd-itens";
 async function adicionarComEscolha(item, key) {
   const def = obterEntrada(key);
   if (def?.escolhePericia) {
-    const pericias = CONFIG?.T20?.pericias ?? {};
-    const opcoes = Object.entries(pericias)
-      .sort((a, b) => (a[1].label ?? a[0]).localeCompare(b[1].label ?? b[0], "pt-BR"))
-      .map(([k, v]) => `<option value="${k}">${v.label ?? k}</option>`)
-      .join("");
+    const opcoes = opcoesDePericia().map(p => `<option value="${p.key}">${p.rotulo}</option>`).join("");
     const dados = await foundry.applications.api.DialogV2.prompt({
       window: { title: `${def.nome} — escolher perícia` },
       content: `<p>Qual perícia este item modifica? O bônus só aparecerá nos testes dela.</p>
@@ -188,12 +191,18 @@ function montarPainel(item, reg, def, d, editavel) {
         podeMais: bonus < MAX_FRENETICA, podeMenos: bonus > 0
       };
     }
+    case "balistico": {
+      const { balas } = cargaDoEscudo(item) ?? { balas: 0 };
+      return { balistico: true, balas, max: MAX_BALAS, podeRecarregar: podeUsar && balas < MAX_BALAS };
+    }
     case "piedosa":
       return { piedosa: true, podeUsar, ativa: !estado.inativa };
   }
   if (def.especial !== reg.key) return null; // desligado pelo Mestre no editor
   const uso = usosDoItem(item).find(u => u.id === reg.id);
   if (uso) return { uso, podeUsar: podeUsar && (uso.emUso || uso.ligado) };
+  const acoes = acoesDoItem(item).filter(a => a.key === reg.key);
+  if (acoes.length) return podeUsar ? { acoes } : null;
   const info = painelPassivo(item, reg);
   return info ? { info } : null;
 }
@@ -234,6 +243,11 @@ function montarLista(item, lista, entradas, d, editavel, todasEntradas = null) {
       else linha.varianteNome = VARIANTES[variante] ?? "";
     }
 
+    if (def.escolhePericia) {
+      linha.pericia = "";
+      linha.pericias = opcoesDePericia(e.pericia);
+      linha.semPericia = !linha.pericias.some(p => p.sel);
+    }
     if (def.escolha) {
       linha.escolha = montarEscolha(item, def.escolha, e.alvos ?? []);
       linha.quebrada = !!linha.escolha.quebrado;
@@ -431,6 +445,7 @@ const ACOES = {
   "injecao-descarregar": (item, l, el) => descarregarAlquimico(item, Number(el.dataset.indice)),
   "injetora-carregar": item => carregarInjetora(item),
   "injetora-descarregar": (item, l, el) => descarregarInjetora(item, Number(el.dataset.indice)),
+  "balistico-recarregar": item => recarregarEscudo(item),
   "conjuradora-carregar": (item, l) => carregarConjuradora(item, l.id),
   "conjuradora-disparar": (item, l) => dispararConjuradora(item, l.id),
   "conjuradora-descartar": (item, l) => descartarConjuradora(item, l.id),
@@ -440,6 +455,7 @@ const ACOES = {
   "frenetica-mais": (item, l) => ajustarFrenetica(item, l.id, 1),
   "frenetica-menos": (item, l) => ajustarFrenetica(item, l.id, -1),
   "piedosa-alternar": (item, l) => alternarPiedosa(item, l.id),
+  "acao-usar": (item, l, el) => usarAcao(item, registroPorId(item, l.id)?.reg.key, Number(el.dataset.indice)),
   "uso-alternar": (item, l) => alternarUso(item, registroPorId(item, l.id)?.reg.key)
 };
 
@@ -517,6 +533,12 @@ function ativarListeners(app, item, $aba) {
     if (!valor) return;
     const alvos = registroPorId(item, l.id)?.reg.alvos ?? [];
     return definirAlvos(item, l.lista, l.id, [...alvos, valor]);
+  }));
+
+  // Perícia do Aprimorado e do Ajudante
+  $aba.find(".hayd-pericia").on("change", acao(app, ev => {
+    const { lista, id } = linhaDe(ev.currentTarget);
+    return definirPericia(item, lista, id, ev.currentTarget.value);
   }));
 
   // Variante do material

@@ -23,6 +23,17 @@ export function acharSugestao(nomes, sugestao) {
     ?? null;
 }
 
+/**
+ * O começo de um texto de regra: os aprimoramentos de magia são parágrafos
+ * inteiros, e no resumo (aba, cartão) basta a primeira frase.
+ */
+export function primeiraFrase(texto, maximo = 110) {
+  const limpo = String(texto ?? "").replace(/\s+/g, " ").trim();
+  const frase = limpo.split(/\.\s+(?=\p{Lu})/u)[0].replace(/\.$/, "");
+  if (frase.length <= maximo) return frase;
+  return `${frase.slice(0, maximo).replace(/\s+\S*$/, "").replace(/[,;:]$/, "")}…`;
+}
+
 /** Troca marcadores {arma}, {ator}, {objeto} pelos valores do contexto. */
 export function preencherMarcadores(texto, ctx = {}) {
   return String(texto ?? "").replace(/\{(\w+)\}/g, (todo, chave) => ctx[chave] ?? todo);
@@ -41,6 +52,31 @@ export function temMarcadores(texto) {
 export function separarNumeroTipado(formula) {
   const m = String(formula ?? "").match(/^\s*\+?\s*(\d+)\s*\[(\w+)\]\s*$/);
   return m ? { valor: m[1], tipo: m[2] } : null;
+}
+
+/**
+ * Khalmyrita: troca os dados de cada parcela pela média. As metades que sobram
+ * (3d6 dá 10,5) se juntam entre as parcelas, e o total arredonda para baixo.
+ */
+export function mediaDosDados(parcelas) {
+  let resto = 0;
+  return parcelas.map(p => String(p ?? "").replace(/(?<![\w@.])(\d*)d(\d+)(?!\w)/gi, (_, n, faces) => {
+    const exata = (Number(n) || 1) * (Number(faces) + 1) / 2 + resto;
+    resto = exata % 1;
+    return String(Math.floor(exata));
+  }));
+}
+
+/**
+ * O sistema aplica "aumenta um passo", "d12", "x"… na primeira parcela de dano que
+ * tem o nome da arma, e o dado da arma não leva nome: se ela já somou um bônus
+ * (Cruel, Elétrica, Esmagador), a mudança caía no bônus. Com o nome no dado, cai nele.
+ */
+export function nomearDadoDaArma(rolls, nome) {
+  for (const r of rolls ?? []) {
+    const base = r.type === "dano" && Array.isArray(r.parts) ? r.parts[0] : null;
+    if (Array.isArray(base) && base[0]) r.parts = [[base[0], base[1] ?? "", nome], ...r.parts.slice(1)];
+  }
 }
 
 /** Conversões de dado base antes de consultar a tabela de passos (T20). */

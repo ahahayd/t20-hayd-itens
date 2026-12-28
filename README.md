@@ -36,11 +36,12 @@ Os materiais especiais aparecem destacados visualmente na aba. Cada material tem
 ### Automações de uso
 
 - **Injeção Alquímica e Injetora:** carregue, veja e remova as doses pela própria aba. Ao carregar, o chat mostra o que entrou na arma; ao atacar, o cartão oferece a injeção.
+- **Escudo Balístico:** guarda 2 balas. Marcar "Bala" ao atacar com o escudo gasta uma; sem balas a opção some até recarregar, pela aba ou pelo clique direito, com as balas do inventário.
 - **Conjuradora:** guarde na arma uma magia da ficha, já com aprimoramentos, pagando o custo na hora. No ataque, um botão no cartão dispara a magia.
-- **Dançarina:** ative pela aba ou pelo efeito de uso. No início de cada turno, o chat pergunta se ela continua sustentada.
-- **Frenética e Piedosa:** controles na aba para gastar PM, ajustar o bônus e ligar ou desligar o encanto, com registro no chat.
+- **Dançarina:** solte a arma pelo botão direito nela ou pela aba. No início de cada turno, o chat pergunta se ela continua sustentada.
+- **Frenética e Piedosa:** controles na aba para gastar PM, ajustar o bônus e ligar ou desligar o encanto, com registro no chat. A Piedosa também alterna pelo botão direito.
 - **Sanguinária e Ressonante:** botões no cartão do ataque para aplicar ou agravar o sangramento e para a onda de choque psíquica.
-- **Elétrica, Flamejante, Drenante e Infestada:** o raio, a bola de fogo, os PV temporários e o dano do enxame saem rolados no próprio cartão do ataque.
+- **Elétrica, Drenante e Infestada:** o raio, os PV temporários e o dano do enxame saem rolados no próprio cartão do ataque.
 - **Anátema, Cantante, Corrosiva, Cuidadora e Gárgula:** os efeitos que atingem o alvo ou os aliados aparecem como botões de aplicar no cartão do chat.
 - **Pena de Kraken e Assassina:** o crítico aumenta o dano da arma, e o Ataque Furtivo rola d8 e pode rolar de novo os resultados 1.
 
@@ -48,12 +49,14 @@ Os materiais especiais aparecem destacados visualmente na aba. Cada material tem
 
 Cada encanto aparece onde o jogador vai procurar por ele:
 
-- **Botão direito no item (ou na aba):** abrir e recolher as asas do Alado, soltar o escudo Animado, disfarçar o Ilusório, escalar com a Ancorada e ficar incorpóreo com o Etéreo. O PM é descontado, o token mostra o que está ligado e o efeito acaba sozinho na hora certa. O escudo Animado sai da mão e continua somando na Defesa.
-- **Janela de rolagem:** Escorregadio, Ancorada, Enraizada, Resiliente, Purificador, Arremesso e Caçadora entram só na perícia ou no ataque certo. Nas magias, Emergencial, Inquisidor, Traiçoeiro, Retaliador, Incriminador e Embusteiro só aparecem quando servem para aquela magia, e os que quase sempre valem já vêm marcados.
-- **Cartão do seu ataque ou magia:** Veloz faz o ataque extra, Brumosa dá a camuflagem, Sanguessuga dá os PV temporários, Abafador reduz a CD de quem falhou e Encadeado rola a metade do dano para o próximo alvo. Caridoso devolve o PM sozinho quando você ajuda um aliado.
+- **Botão direito no item (ou na aba):** abrir e recolher as asas do Alado, soltar o escudo Animado, disfarçar o Ilusório, estender a proteção do Esmérico aos aliados, escalar com a Ancorada, ficar incorpóreo com o Etéreo e ofuscar com a Polida. Também saem daqui, sem abrir janela, os de usar na hora: Assustador, Hipnótico, Reluzente, Densa, Vórtice, Gélido, Abissal, Prístino, a rajada da Ciclônica, o canto da Cantante, a gárgula da Gárgula, a RD 10 da Cuidadora e a bola de fogo da Flamejante. Os que dependem da cena (Astuto, Zeloso, Égide, Estígio, Refletor, Reflexiva, Anulador, Resiliente, Purificador, Pulverizante e Nímbico) gastam o PM e avisam no chat o que acontece. O PM é descontado, o token mostra o que está ligado e o efeito acaba sozinho na hora certa. O escudo Animado sai da mão e continua somando na Defesa.
+- **Dano próprio do item:** Relampejante, Incandescente, Abissal, Replicante, Flamejante e a armadura Espinhosa mostram uma linha embaixo do item na ficha, para rolar o dano quando quiser, sem gastar PM. A engrenagem troca o dado e o tipo do dano daquele item.
+- **Fortificação:** o Fortificado, o Geomântico e a armadura ou o escudo de aço-rubi preenchem a Fortificação (%) das Resistências da ficha, campo do T20 Hayd GMTools. Vale a maior fonte.
+- **Janela de rolagem:** Escorregadio, Ancorada, Enraizada, Resiliente, Purificador, Arremesso e Caçadora entram só na perícia ou no ataque certo. O bônus contra manobras do Escorregadio e da Enraizada aparece em Luta e no ataque corpo a corpo. Resistência a magia, necromancia, veneno ou frio (Abascanto, Abençoado, Prístino, Esmérico, Madeira Tollon e Cristal de Sol) é uma opção em Fortitude, Reflexos e Vontade, para marcar quando for o caso. Nas magias, Emergencial, Inquisidor, Traiçoeiro, Retaliador, Incriminador e Embusteiro só aparecem quando servem para aquela magia, e os que quase sempre valem já vêm marcados. Com o Khalmyrita, uma opção troca os dados da magia pela média.
+- **Cartão do seu ataque ou magia:** Veloz faz o ataque extra, Brumosa dá a camuflagem, Sanguessuga dá os PV temporários, Abafador reduz a CD de quem falhou e Encadeado rola a metade do dano para o próximo alvo. Nímbico rola tudo de novo e mostra quantos PM isso custa, com um botão para gastá-los. Caridoso devolve o PM sozinho quando você ajuda um aliado.
 - **Cartão de quem atacou você:** marcado como alvo, você vê a sua Defesa com a Égide e se o ataque ainda acerta, e pode ignorar o dano, mesmo que ele já tenha sido aplicado. Refletor, Reflexiva e Anulador respondem a magias, já com o custo certo. Zeloso oferece entrar na frente de um aliado ao lado.
 - **Quando alguém se fere ou recebe uma condição:** Emergencial oferece a cura como reação no cartão de dano (ligue os cartões de dano nas configurações do sistema). Resiliente e Purificador oferecem repetir a resistência contra as condições que cobrem.
-- **Sozinhos:** Fantasmagórico, Arbóreo, Reanimador e Luminescente põem a magia na ficha enquanto o item está equipado, ou dão o desconto a quem já a conhece. Compacto zera os espaços do item e Aconchegante melhora o descanso.
+- **Sozinhos:** Fantasmagórico, Arbóreo, Reanimador, Luminescente e Geomântico põem a magia na ficha enquanto o item está equipado, ou dão o desconto a quem já a conhece. Compacto zera os espaços do item. Com o T20 Hayd GMTools, Acrobático e Sombrio já deixam desmarcada a penalidade de armadura em Acrobacia e em Furtividade.
 
 Usos limitados a uma vez por rodada ou por cena são lembrados: na segunda vez o módulo avisa e pergunta, em vez de proibir. Desligar o encanto na aba para tudo o que ele faz.
 

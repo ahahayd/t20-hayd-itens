@@ -51,14 +51,16 @@ function consumiveisDoInventario(ator) {
 }
 
 /**
- * Tipo do veneno, lido da descrição ("Tipo: Contato.") — o padrão dos
- * venenos do sistema. Só os de contato vão na arma.
+ * Tipo do veneno, lido da descrição: "Tipo: Contato." no Tormenta20 1.5,
+ * "Contato, perde 1d12 PV." no 1.6. Só os de contato vão na arma.
  */
 function tipoDoVeneno(item) {
   const NOMES = { contato: "Contato", inalacao: "Inalação", ingestao: "Ingestão" };
-  const texto = normalizar(item.system?.description?.value?.replace(/<[^>]+>/g, " "));
+  const html = document.createElement("div");
+  html.innerHTML = String(item.system?.description?.value ?? "").replace(/<[^>]+>/g, " "); // desfaz "&ccedil;"
+  const texto = normalizar(html.textContent);
   const chave = texto.match(/tipo:\s*(contato|inalacao|ingestao)\b/)?.[1]
-    ?? texto.match(/\b(contato|inalacao|ingestao)\b/)?.[1];
+    ?? texto.match(/(?:^|[.:])\s*(contato|inalacao|ingestao)\s*[,.]/)?.[1];
   return NOMES[chave] ?? "";
 }
 
@@ -121,7 +123,7 @@ function conteudoDoDialogo(item, ator) {
       </label>`;
   }).join("");
 
-  return `<p>Qual veneno aplicar no(a) ${esc(item.name)}?${atual
+  return `<p>Qual veneno aplicar em <strong>${esc(item.name)}</strong>?${atual
     ? ` <span class="hayd-aviso">Substitui o ${esc(atual.dose?.name)} que já está na arma.</span>` : ""}</p>
     ${listaContato}
     ${listaOutros}
@@ -229,7 +231,7 @@ async function removerVeneno(item) {
   const veneno = venenoDaArma(item);
   if (!veneno) return;
   await item.unsetFlag(MODULO, "veneno");
-  ui.notifications.info(`${veneno.dose?.name ?? "Veneno"} removido do(a) ${item.name}.`);
+  ui.notifications.info(`${veneno.dose?.name ?? "Veneno"} removido: ${item.name}.`);
 }
 
 /* ------------------------------------------------------------------ */
@@ -281,7 +283,7 @@ export async function usarVeneno(item) {
     // 10 + ½ nível + atributo + bônus e mostra a CD no cartão.
     const dados = foundry.utils.deepClone(veneno.dose);
     dados.name = `${veneno.dose.name} (veneno na arma)`;
-    foundry.utils.setProperty(dados, `flags.${MODULO}.doseTemporaria`, true);
+    foundry.utils.setProperty(dados, `flags.${MODULO}.doseTemporaria`, game.user.id);
     foundry.utils.setProperty(dados, `flags.${MODULO}.semMira`, true);
     const res = dados.system.resistencia ??= {};
     res.atributo = veneno.atributo;
@@ -321,7 +323,7 @@ export async function usarVeneno(item) {
     _usando = false;
   }
   if (usado && resta <= 0 && veneno.usosMax > 1) {
-    ui.notifications.info(`O ${veneno.dose.name} do(a) ${item.name} acabou.`);
+    ui.notifications.info(`${veneno.dose.name} acabou: ${item.name} está sem veneno.`);
   }
   return usado;
 }

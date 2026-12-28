@@ -126,6 +126,15 @@
   </div>
   {{/if}}
 
+  {{#if painel.balistico}}
+  <div class="hayd-linha-ctrl">
+    <span class="hayd-estado {{#if painel.balas}}hayd-on{{/if}}"><i class="fa-solid fa-gun"></i> Balas carregadas: <strong>{{painel.balas}}</strong> / {{painel.max}}</span>
+    {{#if painel.podeRecarregar}}
+    <button type="button" class="hayd-btn" data-acao="balistico-recarregar"><i class="fa-solid fa-rotate"></i> Recarregar</button>
+    {{/if}}
+  </div>
+  {{/if}}
+
   {{#if painel.piedosa}}
   <div class="hayd-linha-ctrl">
     <span class="hayd-estado {{#if painel.ativa}}hayd-on{{/if}}"><i class="fa-solid fa-dove"></i> {{#if painel.ativa}}Ativa (+1d8, dano não letal){{else}}Desativada{{/if}}</span>
@@ -142,6 +151,12 @@
     <button type="button" class="hayd-btn" data-acao="uso-alternar"><i class="fa-solid fa-power-off"></i> {{painel.uso.rotulo}}</button>
     {{/if}}
     {{#if painel.uso.gasto}}<span class="hayd-nota">Já usado nesta cena.</span>{{/if}}
+  </div>
+  {{/if}}
+
+  {{#if painel.acoes}}
+  <div class="hayd-linha-ctrl">
+    {{#each painel.acoes}}<button type="button" class="hayd-btn" data-acao="acao-usar" data-indice="{{indice}}"><i class="{{icone}}"></i> {{rotulo}}</button>{{/each}}
   </div>
   {{/if}}
 
@@ -170,6 +185,15 @@
       <span class="hayd-painel-rotulo"><i class="fa-solid fa-shapes"></i> Aplicado como</span>
       <select class="hayd-variante" {{#unless @root.editavel}}disabled{{/unless}}>
         {{#each variantes}}<option value="{{key}}" {{#if sel}}selected{{/if}}>{{rotulo}}</option>{{/each}}
+      </select>
+    </div>
+    {{/if}}
+    {{#if pericias}}
+    <div class="hayd-painel hayd-linha-ctrl">
+      <span class="hayd-painel-rotulo"><i class="fa-solid fa-dice-d20"></i> Perícia</span>
+      <select class="hayd-pericia" {{#unless @root.editavel}}disabled{{/unless}}>
+        {{#if semPericia}}<option value="" selected>Escolha a perícia</option>{{/if}}
+        {{#each pericias}}<option value="{{key}}" {{#if sel}}selected{{/if}}>{{rotulo}}</option>{{/each}}
       </select>
     </div>
     {{/if}}

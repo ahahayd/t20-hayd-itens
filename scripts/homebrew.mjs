@@ -2,10 +2,11 @@
  * t20-hayd-itens | homebrew.mjs
  * Criação de melhorias, encantos e materiais personalizados.
  * As definições ficam em uma configuração de mundo e entram no
- * catálogo unificado (marcadas com ★).
+ * catálogo unificado, num grupo próprio.
  */
 
 import { MODULO, CATEGORIAS, registrarFonteHomebrew } from "./catalogo.mjs";
+import { esc } from "./mensagens.mjs";
 
 const SETTING = "homebrews";
 const { DialogV2 } = foundry.applications.api;
@@ -75,8 +76,12 @@ async function dialogoEntrada(existente = null) {
     .map(([k, v]) => `<label class="hayd-inline"><input type="checkbox" name="cat-${k}"
       ${existente?.cats?.includes(k) ? "checked" : (!existente && k === "arma") ? "checked" : ""}> ${v}</label>`)
     .join("");
-  const condOpcoes = CONDICOES_OPCOES
-    .map(c => `<option value="${c}">${c}</option>`)
+  const nomeDaCondicao = c => {
+    const achada = CONFIG.statusEffects.find(s => s.id === c || s.id === c.replace("-", ""));
+    return achada ? game.i18n.localize(achada.name) : c;
+  };
+  const condOpcoes = atual => [...new Set([...CONDICOES_OPCOES, atual])].filter(Boolean)
+    .map(c => `<option value="${esc(c)}" ${c === atual ? "selected" : ""}>${esc(nomeDaCondicao(c))}</option>`)
     .join("");
 
   const linhaEfeito = (i) => {
@@ -93,25 +98,25 @@ async function dialogoEntrada(existente = null) {
           <option value="condicao" ${ef?.condicao ? "selected" : ""}>Condição (anexada ao uso; aplicada ao alvo pelo chat)</option>
         </select>
         <input type="number" name="efCusto${i}" placeholder="PM" style="width:52px"
-          value="${ef?.custo ?? ""}" data-tooltip="Custo em PM (negativo = redução)">
+          value="${esc(ef?.custo ?? "")}" data-tooltip="Custo em PM (negativo = redução)">
       </div>
       <div class="hayd-linha-efeito">
         <input type="text" name="efChave${i}" list="hayd-caminhos" placeholder="ataque, dano, system.pericias.luta.bonus…"
-          value="${ch?.key ?? ""}">
+          value="${esc(ch?.key ?? "")}">
         <select name="efModo${i}">
           <option value="2" ${!ch || ch.mode === 2 ? "selected" : ""}>Somar (+)</option>
           <option value="0" ${ch?.mode === 0 ? "selected" : ""}>Personalizado (passos, kh, x)</option>
           <option value="5" ${ch?.mode === 5 ? "selected" : ""}>Sobrepor (=)</option>
         </select>
         <input type="text" name="efValor${i}" placeholder="1 ou 2d6[frio]" style="width:90px"
-          value="${ch?.value ?? ""}">
+          value="${esc(ch?.value ?? "")}">
       </div>
       <div class="hayd-linha-efeito">
         <select name="efCondicao${i}" data-tooltip="Usado apenas quando o tipo é Condição">
-          <option value="">— condição —</option>${condOpcoes}
+          <option value="">— condição —</option>${condOpcoes(ef?.condicao)}
         </select>
         <input type="text" name="efDesc${i}" placeholder="Descrição exibida no efeito (opcional)"
-          value="${ef?.desc ?? ""}" style="flex:1">
+          value="${esc(ef?.desc ?? "")}" style="flex:1">
       </div>
     </fieldset>`;
   };
@@ -120,7 +125,7 @@ async function dialogoEntrada(existente = null) {
     <div class="hayd-scroll">
     <datalist id="hayd-caminhos">${datalist}</datalist>
     <div class="form-group"><label>Nome</label>
-      <input type="text" name="nome" value="${existente?.nome ?? ""}" placeholder="Encanto do Trovão"></div>
+      <input type="text" name="nome" value="${esc(existente?.nome ?? "")}" placeholder="Encanto do Trovão"></div>
     <div class="form-group"><label>Tipo</label>
       <select name="tipo">
         <option value="melhoria" ${existente?.tipo === "melhoria" ? "selected" : ""}>Melhoria</option>
@@ -128,7 +133,7 @@ async function dialogoEntrada(existente = null) {
         <option value="material" ${existente?.tipo === "material" ? "selected" : ""}>Material especial</option>
       </select></div>
     <div class="form-group"><label>Benefício (texto exibido)</label>
-      <input type="text" name="beneficio" value="${existente?.beneficio ?? ""}" placeholder="+1d6 de dano de trovão…"></div>
+      <input type="text" name="beneficio" value="${esc(existente?.beneficio ?? "")}" placeholder="+1d6 de dano de trovão…"></div>
     <div class="form-group"><label>Categorias de item</label>
       <div class="hayd-cats">${catsChecks}</div></div>
     <div class="form-group"><label>Custo do material (T$; só para materiais)</label>
@@ -159,19 +164,22 @@ async function dialogoEntrada(existente = null) {
     const valor = String(dados[`efValor${i}`] ?? "").trim();
     const custo = String(dados[`efCusto${i}`] ?? "").trim();
     const desc = String(dados[`efDesc${i}`] ?? "").trim();
-    const ef = {};
+    // O formulário mostra o essencial; o resto do que já existia fica como estava.
+    const { passivo, condicao, custo: _custo, desc: _desc, changes: antigas, ...ef } = existente?.efeitos?.[i] ?? {};
     if (tipoEf === "passivo") ef.passivo = true;
     if (tipoEf === "condicao") {
       const cond = dados[`efCondicao${i}`];
       if (!cond) continue;
       ef.condicao = cond;
     }
-    if (chave && valor) ef.changes = [{ key: chave, value: valor, mode: Number(dados[`efModo${i}`]) || 2 }];
+    const modo = Number(dados[`efModo${i}`] ?? 2);
+    if (chave && valor) ef.changes = [{ key: chave, value: valor, mode: modo }, ...(antigas ?? []).slice(1)];
     if (custo) ef.custo = custo;
     if (desc) ef.desc = desc;
     if (!ef.changes && !ef.condicao && !ef.custo) continue;
     efeitos.push(ef);
   }
+  efeitos.push(...(existente?.efeitos ?? []).slice(3));
 
   const entrada = {
     key: existente?.key ?? `hb-${foundry.utils.randomID(8)}`,
@@ -207,9 +215,9 @@ export async function abrirGerenciadorHomebrew(aoMudar = null) {
   const linhas = lista.map(hb => `
     <li class="hayd-hb-linha">
       <div class="hayd-info">
-        <strong>${hb.nome} ★</strong>
+        <strong>${esc(hb.nome)} <i class="fa-solid fa-star" data-tooltip="Homebrew"></i></strong>
         <small>${hb.tipo} · ${(hb.cats ?? []).map(c => CATEGORIAS[c] ?? c).join(", ")}</small>
-        <span>${hb.beneficio}</span>
+        <span>${esc(hb.beneficio)}</span>
       </div>
       <a data-acao="editar" data-key="${hb.key}" data-tooltip="Editar"><i class="fa-solid fa-pen"></i></a>
       <a data-acao="excluir" data-key="${hb.key}" data-tooltip="Excluir"><i class="fa-solid fa-trash"></i></a>
@@ -232,7 +240,7 @@ export async function abrirGerenciadorHomebrew(aoMudar = null) {
           const todas = obterHomebrews();
           todas.push(entrada);
           await salvarHomebrews(todas);
-          ui.notifications.info(`Homebrew "${entrada.nome}" criado — disponível nos catálogos (★).`);
+          ui.notifications.info(`Homebrew "${entrada.nome}" criado: já aparece nas listas de adicionar.`);
           aoMudar?.();
         }
         abrirGerenciadorHomebrew(aoMudar);
@@ -262,7 +270,7 @@ export async function abrirGerenciadorHomebrew(aoMudar = null) {
       } else if (el.dataset.acao === "excluir") {
         const ok = await DialogV2.confirm({
           window: { title: "Excluir Homebrew" },
-          content: `<p>Excluir <strong>${hb.nome}</strong>? Itens que já o usam mantêm os efeitos, mas a definição sai dos catálogos.</p>`
+          content: `<p>Excluir <strong>${esc(hb.nome)}</strong>? Itens que já o usam mantêm os efeitos, mas a definição sai dos catálogos.</p>`
         });
         if (!ok) return;
         await salvarHomebrews(todas.filter(h => h.key !== key));

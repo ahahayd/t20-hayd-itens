@@ -18,6 +18,8 @@
  * 30) e o botão para identificar; nada se identifica sozinho.
  */
 
+import { apagarChave, ehV14 } from "./versao.mjs";
+
 export const FLAG_NAO_IDENTIFICADO = "naoIdentificado";
 export const CD_POR_CATEGORIA = { menor: 20, medio: 25, maior: 30 };
 
@@ -204,7 +206,7 @@ export async function identificar(item, { aviso = true } = {}) {
   await item.update({
     name: original.nome,
     "system.description.value": original.descricao,
-    [`flags.${MODULO}.-=${FLAG_NAO_IDENTIFICADO}`]: null
+    ...apagarChave(`flags.${MODULO}.${FLAG_NAO_IDENTIFICADO}`)
   });
   await renomearEfeitos(item, original.efeitos ?? {});
   if (item.actor) await renomearEfeitos(item.actor, original.efeitosAtor ?? {});
@@ -283,7 +285,8 @@ export async function tentarIdentificar(item) {
     rolls: rolagem ? [rolagem] : [],
     flags: { [MODULO]: { [FLAG_TENTATIVA]: { itemUuid: item.uuid, total, pericia } } }
   };
-  ChatMessage.applyRollMode?.(dados, game.settings.get("core", "rollMode"));
+  if (ehV14()) ChatMessage.applyMode(dados);
+  else ChatMessage.applyRollMode(dados, game.settings.get("core", "rollMode"));
   return ChatMessage.create(dados);
 }
 

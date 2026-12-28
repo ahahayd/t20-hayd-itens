@@ -5,18 +5,17 @@
  *    ficha enquanto o item está equipado (quem já a conhece paga 1 PM a menos);
  *  - Embusteiro e Inquisidor mudam para quem tem Magia Discreta e Devoto Fiel;
  *  - Compacto zera os espaços do item e devolve o valor ao sair;
- *  - Aconchegante sobe a qualidade do descanso em uma categoria;
  *  - item desequipado encerra o encanto que estava ligado nele.
  */
 
 import { MODULO, itemElegivel } from "./catalogo.mjs";
-import { dadosDoItem, definirEstado, reconstruirEntrada, registroAtivo } from "./efeitos.mjs";
+import { dadosDoItem, definirEstado, limparOrfaos, reconstruirEntrada, registroAtivo } from "./efeitos.mjs";
 import { especialLigado } from "./automacoes.mjs";
 import { apagarChave } from "./versao.mjs";
 import { normalizarNome } from "./regras.mjs";
-import { desligarUso, encantoDoAtor, encantoDoItem, usosDoItem } from "./encantos-uso.mjs";
+import { desligarUso, encantoDoItem, usosDoItem } from "./encantos-uso.mjs";
 import {
-  CONHECE, MAGIAS, USOS, conhece, espacosDoCompacto, melhorarDescanso, planoDeMagias
+  ACOES, CONHECE, MAGIAS, USOS, conhece, espacosDoCompacto, planoDeMagias
 } from "./encantos-regras.mjs";
 
 /* ------------------------------------------------------------------ */
@@ -141,49 +140,48 @@ export function aoMudarItem(item, userId, { apagado = false } = {}) {
   const comEncanto = !!item.flags?.[MODULO]?.encantos?.length || ehCompactado(item) || ehDeEncanto(item);
   const ator = item.parent;
   if (ator?.documentName === "Actor") {
-    if (comEncanto || ["magia", "poder"].includes(item.type)) agendar(ator);
+    // Sem o último encanto, o item ainda pode ter deixado uma magia na ficha.
+    const deuMagia = () => ator.items.some(i => i.flags?.[MODULO]?.magiaDeEncanto?.itemId === item.id);
+    if (comEncanto || ["magia", "poder"].includes(item.type) || deuMagia()) agendar(ator);
   } else if (comEncanto && !apagado && itemElegivel(item)) {
     sincronizarEspacos(item).catch(err => console.error(`${MODULO} | Falha ao ajustar os espaços`, err));
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Aconchegante                                                       */
-/* ------------------------------------------------------------------ */
-
-export function registrarDescanso() {
-  const proto = CONFIG.Actor?.documentClass?.prototype;
-  if (typeof proto?.descanso !== "function" || proto._haydAconchegante) return;
-  const original = proto.descanso;
-  proto.descanso = async function (modificador = 1, ...resto) {
-    const melhor = encantoDoAtor(this, "aconchegante") ? melhorarDescanso(modificador) : null;
-    if (!melhor) return original.call(this, modificador, ...resto);
-    const texto = await original.call(this, melhor.valor, ...resto);
-    const aviso = `Aconchegante: descanso em condição ${melhor.nome}.`;
-    if (typeof texto === "string") return `${texto} ${aviso}`;
-    ui.notifications.info(`${this.name}. ${aviso}`);
-    return texto;
-  };
-  proto._haydAconchegante = true;
-}
-
-/* ------------------------------------------------------------------ */
 /* Itens que já tinham os encantos                                    */
 /* ------------------------------------------------------------------ */
 
-/** Encantos que ganharam efeito nesta versão: precisam ser refeitos uma vez. */
+/** Encantos (e melhorias) que ganharam efeito numa versão: precisam ser refeitos uma vez. */
 const REFAZER = new Set([
   "arremesso", "cacadora", "escorregadio", "ancorada", "enraizada", "resiliente", "purificador", "arboreo",
-  "reanimador", "luminescente", "embusteiro", "emergencial", "incriminador", "inquisidor", "retaliador", "traicoeiro"
+  "reanimador", "luminescente", "embusteiro", "emergencial", "incriminador", "inquisidor", "retaliador", "traicoeiro",
+  // versão 2: só aparecem (ou se marcam) nas magias em que valem
+  "belico", "chocante", "clemente", "contido", "escultor", "frugal", "glacial", "inflamavel", "verdugo", "energetico", "poderoso", "majestoso",
+  "caustica", "incandescente", "relampejante", "replicante",
+  // versão 3: bônus de situação vira opção na rolagem, em vez de somar sempre ou ficar só no texto
+  "abascanto", "abencoado", "esmerico", "pristino", "madeira-tollon", "cristal-de-sol",
+  "deslumbrante", "autoritario", "imaculado", "insinuante",
+  // versão 4: usados pelo botão direito, saem da janela de uso e de ataque
+  ...Object.keys(ACOES), "polida",
+  // versão 5: idem; o Geomântico passa a pôr a magia na ficha
+  "dancarina", "geomantico",
+  // versão 6: Escorregadio e Enraizada (acima) aparecem também no ataque
+  // versão 7: preenchem a Fortificação do T20 Hayd GMTools
+  "fortificado", "aco-rubi",
+  // versão 8: a Fortificação passa a valer em ficha sem o campo gravado; média dos dados na janela da magia
+  "khalmyrita"
 ]);
 const TODOS = new Set([...REFAZER, "compacto", ...Object.keys(MAGIAS), ...Object.keys(USOS)]);
 
 export async function refazerEncantos(itens) {
   const atores = new Set();
   for (const item of itens) {
-    const encantos = (item.flags?.[MODULO]?.encantos ?? []).filter(reg => TODOS.has(reg.key));
-    if (!encantos.length) continue;
-    for (const reg of encantos) if (REFAZER.has(reg.key)) await reconstruirEntrada(item, "encantos", reg.id);
+    await limparOrfaos(item);
+    const entradas = ["encantos", "melhorias", "materiais"].flatMap(zona =>
+      (item.flags?.[MODULO]?.[zona] ?? []).filter(reg => TODOS.has(reg.key)).map(reg => ({ zona, reg })));
+    if (!entradas.length) continue;
+    for (const { zona, reg } of entradas) if (REFAZER.has(reg.key)) await reconstruirEntrada(item, zona, reg.id);
     if (item.actor) atores.add(item.actor);
     else await sincronizarEspacos(item);
   }

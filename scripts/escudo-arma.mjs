@@ -15,6 +15,7 @@
 import { MODULO } from "./catalogo.mjs";
 import { ehV14 } from "./versao.mjs";
 import { FLAG_NAO_IDENTIFICADO } from "./identificacao.mjs";
+import { cargaDoEscudo } from "./balistico.mjs";
 import {
   ehEscudo, escudoPesado, nomeDaArma, pareceArmaDeEscudo,
   efeitoDoAtaqueDoEscudo, efeitoTemCusto, comForcaNoDano,
@@ -131,7 +132,7 @@ export async function criarArma(escudo) {
     [arma] = await ator.createEmbeddedDocuments("Item", [await dadosDaArma(escudo)], { [OPCAO]: true });
   }
   if (escudo.getFlag(MODULO, FLAG_SEM_ATAQUE)) await escudo.unsetFlag(MODULO, FLAG_SEM_ATAQUE);
-  if (arma) await sincronizarEfeitos(escudo, arma);
+  if (arma) await sincronizarEfeitos(escudo);
   return arma;
 }
 
@@ -139,15 +140,26 @@ export async function criarArma(escudo) {
 /* Efeitos de ataque do escudo                                        */
 /* ------------------------------------------------------------------ */
 
-/** Copia para a arma os efeitos do escudo que valem no ataque com ele. */
-export async function sincronizarEfeitos(escudo, arma = armaDoEscudo(escudo)) {
-  if (!escudo || !arma) return;
+/** Copia para a arma os efeitos do escudo que valem no ataque com ele. Um pedido por vez em cada escudo. */
+const emCurso = new Map();
+export function sincronizarEfeitos(escudo) {
+  if (!escudo) return Promise.resolve();
+  const vez = (emCurso.get(escudo.uuid) ?? Promise.resolve()).catch(() => {}).then(() => copiarEfeitos(escudo, armaDoEscudo(escudo)));
+  emCurso.set(escudo.uuid, vez);
+  return vez;
+}
+
+async function copiarEfeitos(escudo, arma) {
+  if (!arma) return;
   const oculto = !!escudo.flags?.[MODULO]?.[FLAG_NAO_IDENTIFICADO];
   const v14 = ehV14();
+  const semBalas = cargaDoEscudo(escudo)?.balas === 0;
 
   const novos = [];
   for (const efeito of escudo.effects) {
     if (!efeitoDoAtaqueDoEscudo(efeito, MODULO)) continue;
+    const bala = efeito.flags?.[MODULO]?.key === "balistico";
+    if (bala && semBalas) continue;
     const dados = efeito.toObject();
     delete dados._id;
     dados.origin = arma.uuid;
@@ -155,10 +167,11 @@ export async function sincronizarEfeitos(escudo, arma = armaDoEscudo(escudo)) {
     delete hayd.entradaId; // a arma não tem a entrada; a reconstrução não mexe na cópia
     dados.flags = { ...dados.flags, [MODULO]: { ...hayd, [FLAG_COPIA]: escudo.id } };
     /* "Use ao atacar com o escudo": no escudo vem desmarcado; na arma do
-     * escudo sempre vale. Com custo em PM continua opcional. */
-    if (dados.disabled && !efeitoTemCusto(dados)) {
-      dados.disabled = false;
-      if (v14 && dados.system?.abilityUse) dados.system.abilityUse.automatic = true;
+     * escudo sempre vale. O que custa PM continua como está, e a bala é
+     * sempre escolha de quem ataca. */
+    if (bala || (dados.disabled && !efeitoTemCusto(dados))) {
+      dados.disabled = bala && !v14;
+      if (v14 && dados.system?.abilityUse) dados.system.abilityUse.automatic = !bala;
     }
     if (oculto) {
       dados.name = "Efeito do escudo";

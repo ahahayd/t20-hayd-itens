@@ -20,14 +20,17 @@ import { MODULO } from "./catalogo.mjs";
 import { registroAtivo, opcoesDoRegistro } from "./efeitos.mjs";
 import {
   separarNumeroTipado, subirPassos, dadosAssassina, acharSugestao,
-  aplicacoesDoFormulario, temFormulario
+  aplicacoesDoFormulario, temFormulario, nomearDadoDaArma, mediaDosDados
 } from "./regras.mjs";
 import { ativarDancarina, especialLigado } from "./automacoes.mjs";
 import { ehV14, usoDe, mudancasV14 } from "./versao.mjs";
 import { aoUsarItem, usaMunicao, municaoDaArma } from "./municao.mjs";
 import { impedirUso } from "./condicao.mjs";
+import { EFEITO_OCULTO } from "./identificacao.mjs";
 import { aposLancar, comCartao } from "./encantos-chat.mjs";
+import { mirarParaPeca } from "./encantos-acao.mjs";
 import { marcarLinhasUsadas } from "./encantos-janela.mjs";
+import { gastarBala } from "./balistico.mjs";
 
 const TIPOS_USO = {
   atributo: "ability", pericia: "skill", arma: "attack", magia: "spell",
@@ -40,7 +43,16 @@ const TIPOS_USO = {
 
 export function registrarEnvoltorios() {
   envolver("rollDamage", aoRolarDano);
+  envolver("rollFormula", function (original, ...args) {
+    usarMedia(this, args[0]?.options ?? {});
+    return original(...args);
+  });
   envolver("displayCard", aoExibirCartao);
+  envolver("prepareFinalAttributes", function (original, ...args) {
+    const resultado = original(...args);
+    if (this.type === "arma" && this.actor) nomearDadoDaArma(this.system?.rolls, this.name);
+    return resultado;
+  });
   // MIXED: sem munição ou com o item destruído, o uso nem chega a acontecer.
   envolver("roll", async function (original, ...args) {
     if (impedirUso(this)) return null;
@@ -50,6 +62,14 @@ export function registrarEnvoltorios() {
     return mensagem;
   }, "MIXED");
 }
+
+/*
+ * Barrar o uso (item destruído, sem munição...) é não chamar o resto da cadeia, e
+ * o libWrapper avisa disso ao Mestre como conflito entre módulos. Entre os
+ * módulos da família é o comportamento normal.
+ */
+const daFamilia = id => /^(t20-)?hayd-/.test(id ?? "");
+Hooks.on("libWrapper.ConflictDetected", (id, outro) => (daFamilia(id) && daFamilia(outro) ? false : undefined));
 
 /** Envolve um método de ItemT20 (libWrapper, se ativo; senão, direto). */
 function envolver(metodo, fn, tipo = "WRAPPER") {
@@ -193,7 +213,7 @@ function sanearEfeitosDoCartao(opcoes) {
 }
 
 /** Aplica um modelo do item direto no ator (ex.: RD da Cuidadora). */
-async function aplicarModeloNoUsuario(item, ator, modeloId) {
+export async function aplicarModeloNoUsuario(item, ator, modeloId) {
   const modelo = item.effects.find(e => e.flags?.[MODULO]?.modelo === modeloId);
   if (!modelo) return;
   const dados = sanearCopiaDeModelo(modelo.toObject());
@@ -292,7 +312,10 @@ async function rolagensExtras(item, opcoes) {
   for (const { efeito } of efeitosAplicados(item, opcoes)) {
     const extra = efeito.flags?.[MODULO]?.rolagemExtra;
     if (!extra?.formula || (extra.soCritico && !critico)) continue;
-    const titulo = extra.titulo || efeito.name;
+    // Item não identificado: o título não pode entregar o encanto.
+    const oculto = efeito.name === EFEITO_OCULTO;
+    let titulo = (!oculto && extra.titulo) || efeito.name;
+    for (let n = 2; oculto && item.system.rolled[titulo]; n++) titulo = `${efeito.name} (${n})`;
     const roll = await new Roll(extra.formula, item.getRollData(), {
       type: "damage", haydExtra: true, ...(extra.receber ? { haydReceber: true } : {})
     }).evaluate();
@@ -300,9 +323,19 @@ async function rolagensExtras(item, opcoes) {
   }
 }
 
+/** Khalmyrita marcado na janela: a magia sai com a média, sem rolar. */
+function usarMedia(item, opcoes) {
+  if (item.type !== "magia" || !efeitosAplicados(item, opcoes).some(({ efeito }) => efeito.flags?.[MODULO]?.key === "khalmyrita")) return;
+  for (const r of item.system.rolls ?? []) {
+    if (!Array.isArray(r.parts)) continue;
+    const medias = mediaDosDados(r.parts.map(p => p[0]));
+    r.parts = r.parts.map((p, i) => [medias[i], ...p.slice(1)]);
+  }
+}
+
 async function aoRolarDano(original, ...args) {
   const opcoes = args[0]?.options ?? {};
-  try { prepararDano(this, opcoes); }
+  try { prepararDano(this, opcoes); usarMedia(this, opcoes); }
   catch (err) { console.error(`${MODULO} | Falha ao preparar o dano`, err); }
 
   const resultado = await original(...args);
@@ -334,23 +367,60 @@ async function efeitosPosUso(item, opcoes) {
   }
 }
 
+/**
+ * v14: o bônus passivo da arma ou do equipamento já vale em quem o usa
+ * (`transfer`), mas o sistema também o oferece no cartão, como se fosse para
+ * aplicar em alguém. Condição citada pela arma não tem essa marca e continua.
+ */
+export function semPassivosNoCartao(grupos, tipo) {
+  if (!["arma", "equipamento"].includes(tipo)) return grupos;
+  return grupos.filter(g => {
+    const ef = Array.isArray(g) ? g[0] : g;
+    if (ef?.flags?.[MODULO]?.key === "lancinante") return false; // só marca a arma para o crítico
+    return !(ef?.transfer === true && !ef.system?.onuse);
+  });
+}
+
+/**
+ * v13: o sistema só acha pelo nome o modelo suspenso; o destravado
+ * (`naoSuspenso`, o +2 na Defesa da Cuidadora) ficava fora do cartão.
+ */
+function incluirModelosDestravados(item, real, opcoes) {
+  for (const { efeito } of efeitosAplicados(item, opcoes)) {
+    for (const c of efeito.changes) {
+      if (c.key !== "efeito" || opcoes.effects.some(g => g[0]?.name === c.value)) continue;
+      const modelo = real.effects.find(e => e.name === c.value && e.flags?.[MODULO]?.modelo);
+      if (modelo) opcoes.effects.push([{ ...modelo.toObject(), origin: item.actor.uuid }]);
+    }
+  }
+}
+
 async function aoExibirCartao(original, ...args) {
   const opcoes = args[0]?.options ?? {};
-  try { sanearEfeitosDoCartao(opcoes); }
-  catch (err) { console.error(`${MODULO} | Falha ao preparar os efeitos do cartão`, err); }
-
   // Só no uso de verdade (o "mostrar cartão" do menu não passa pelo
   // motor de efeitos e não traz onUseEffects).
   const uso = Array.isArray(opcoes.onUseEffects);
   const real = this.actor?.items.get(opcoes.itemId ?? this.id) ?? this;
+  try {
+    if (Array.isArray(opcoes.effects)) {
+      if (ehV14()) opcoes.effects = semPassivosNoCartao(opcoes.effects, this.type);
+      else if (uso && this.actor) incluirModelosDestravados(this, real, opcoes);
+    }
+    sanearEfeitosDoCartao(opcoes);
+  }
+  catch (err) { console.error(`${MODULO} | Falha ao preparar os efeitos do cartão`, err); }
+
+  const aplicados = uso ? efeitosAplicados(this, opcoes) : [];
+  if (uso) mirarParaPeca(real, aplicados.map(({ efeito }) => efeito.flags?.[MODULO]?.key));
   const resultado = uso
-    ? await comCartao({ real, sistema: this.system, tipo: this.type }, () => original(...args))
+    ? await comCartao({ real, sistema: this.system, tipo: this.type, aplicados }, () => original(...args))
     : await original(...args);
 
   if (uso && this.actor) {
     try {
       if (this.flags?.[MODULO]) await efeitosPosUso(this, opcoes);
-      await marcarLinhasUsadas(this.actor, efeitosAplicados(this, opcoes));
+      await marcarLinhasUsadas(this.actor, aplicados);
+      await gastarBala(this, aplicados);
     } catch (err) { console.error(`${MODULO} | Falha nas automações de uso`, err); }
   }
   return resultado;
